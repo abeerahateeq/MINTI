@@ -351,12 +351,12 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Feedback Button */}
+          {/* Bright Feedback Button */}
           <button
             id="open-feedback-btn"
             onClick={onOpenFeedback}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] text-scale-xs font-medium transition-colors cursor-pointer"
-            title="Feedback & Suggestions"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer font-serif-display"
+            title="Feedback & Bug Reports"
           >
             <MessageSquare className="w-3.5 h-3.5 text-[#5B1324]" />
             <span className="hidden md:inline">Feedback</span>

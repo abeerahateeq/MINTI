@@ -433,14 +433,30 @@ export default function App() {
   // Guest handler
   const handleContinueAsGuest = () => {
     const guestProfile = {
-      ...profile,
+      ...DEFAULT_PROFILE,
+      uid: 'usr-guest-scholar',
+      displayName: 'Guest Scholar',
+      email: 'guest@thinkingcopilot.app',
+      isGuest: true,
+      xp: profile.xp || 160,
+      streak: profile.streak || 5,
+    };
+    setProfile(guestProfile);
+    localStorage.setItem('tc_profile', JSON.stringify(guestProfile));
+    showToast('Operating in Private Guest Mode');
+  };
+
+  const handleSignOutToGuest = () => {
+    const guestProfile = {
+      ...DEFAULT_PROFILE,
       uid: 'usr-guest-scholar',
       displayName: 'Guest Scholar',
       email: 'guest@thinkingcopilot.app',
       isGuest: true,
     };
     setProfile(guestProfile);
-    showToast('Switched to Guest Profile (No personal data recorded)');
+    localStorage.setItem('tc_profile', JSON.stringify(guestProfile));
+    showToast('Signed out & restored Guest Scholar profile');
   };
 
   // Feedback report handlers
@@ -804,6 +820,8 @@ export default function App() {
             handleContinueAsGuest();
             setCurrentView('workspace');
           }}
+          onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+          onSignOutToGuest={handleSignOutToGuest}
           isLoggedIn={profile.email !== 'guest@thinkingcopilot.app'}
           userName={profile.displayName}
         />
@@ -820,6 +838,19 @@ export default function App() {
             handleContinueAsGuest();
             setCurrentView('workspace');
           }}
+        />
+
+        <FeedbackModal
+          isOpen={isFeedbackModalOpen}
+          onClose={() => setIsFeedbackModalOpen(false)}
+          currentDraft={currentDraft}
+          userEmail={profile.email}
+          onFeedbackSubmitted={handleFeedbackSubmitted}
+          onOpenProfileReports={() => {
+            setIsFeedbackModalOpen(false);
+            setIsProfileModalOpen(true);
+          }}
+          language={language}
         />
       </>
     );

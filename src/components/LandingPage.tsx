@@ -39,6 +39,8 @@ interface LandingPageProps {
   onStartWriting: () => void;
   onOpenGoogleAuth: () => void;
   onContinueAsGuest: () => void;
+  onOpenFeedback: () => void;
+  onSignOutToGuest?: () => void;
   isLoggedIn: boolean;
   userName: string;
 }
@@ -73,6 +75,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onStartWriting,
   onOpenGoogleAuth,
   onContinueAsGuest,
+  onOpenFeedback,
+  onSignOutToGuest,
   isLoggedIn,
   userName,
 }) => {
@@ -174,8 +178,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-serif-body selection:bg-[#CBD5E1]"
     >
       {/* Top Navigation Bar */}
-      <nav className="w-full bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E2E8F0] px-6 py-3.5 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+      <nav className="w-full bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E2E8F0] px-4 sm:px-6 py-3.5 sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <MintiAvatar mode="curious" size="sm" />
             <div>
@@ -188,12 +192,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Feedback Button */}
+            <button
+              id="landing-nav-feedback-btn"
+              onClick={onOpenFeedback}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] text-scale-xs font-semibold shadow-vintage-xs transition-colors cursor-pointer font-serif-display"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-[#5B1324]" />
+              <span>Feedback</span>
+            </button>
+
             {isLoggedIn ? (
-              <div className="flex items-center gap-2.5">
-                <span className="text-scale-xs text-[#64748B] hidden sm:inline font-mono">
+              <div className="flex items-center gap-2">
+                <span className="text-scale-xs text-[#64748B] hidden md:inline font-mono">
                   {userName}
                 </span>
+                {onSignOutToGuest && (
+                  <button
+                    onClick={onSignOutToGuest}
+                    className="text-scale-3xs text-[#64748B] hover:text-[#0F172A] font-mono underline cursor-pointer hidden sm:inline"
+                    title="Switch back to anonymous Guest Mode"
+                  >
+                    Guest Mode
+                  </button>
+                )}
                 <button
                   id="landing-open-workspace-btn"
                   onClick={onStartWriting}
@@ -227,7 +250,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </nav>
 
       {/* Hero Section */}
-      <section className="relative px-6 pt-16 pb-20 border-b border-[#E2E8F0] overflow-hidden bg-[#FFFFFF]">
+      <section className="relative px-6 pt-12 pb-20 border-b border-[#E2E8F0] overflow-hidden bg-[#FFFFFF]">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Hero Left Content */}
           <div className="lg:col-span-7 space-y-6">

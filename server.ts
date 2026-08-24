@@ -46,6 +46,17 @@ let feedbackStore: Array<{
   createdAt: string;
 }> = [];
 
+let waitlistStore: Array<{
+  id: string;
+  email: string;
+  fullName?: string;
+  role?: string;
+  institution?: string;
+  fieldOfStudy?: string;
+  queueNumber: number;
+  createdAt: string;
+}> = [];
+
 // Initialize Gemini Client
 const getGeminiClient = () => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -982,6 +993,47 @@ app.post('/api/feedback', (req, res) => {
 
 app.get('/api/feedback', (req, res) => {
   res.json({ feedbacks: feedbackStore });
+});
+
+// 10. Waitlist Submission Endpoint
+app.post('/api/waitlist', (req, res) => {
+  const { email, fullName, role, institution, fieldOfStudy, queueNumber } = req.body;
+  if (!email || !email.includes('@')) {
+    return res.status(400).json({ error: 'Valid email is required' });
+  }
+
+  const existing = waitlistStore.find((w) => w.email.toLowerCase() === email.toLowerCase());
+  if (existing) {
+    return res.json({
+      status: 'already_registered',
+      message: 'You are already on the priority scholar waitlist!',
+      waitlist: existing,
+    });
+  }
+
+  const entry = {
+    id: `wl-${Date.now()}`,
+    email: email.trim(),
+    fullName: fullName || 'Scholar',
+    role: role || 'researcher',
+    institution: institution || 'Academic Institution',
+    fieldOfStudy: fieldOfStudy || 'Research',
+    queueNumber: Number(queueNumber) || Math.floor(Math.random() * 40) + 140,
+    createdAt: new Date().toISOString(),
+  };
+
+  waitlistStore.unshift(entry);
+  console.log(`[WAITLIST NOTIFICATION] New Scholar Waitlist Entry: ${entry.email} (${entry.fullName}, ${entry.institution}) -> Queue #${entry.queueNumber}`);
+
+  res.json({
+    status: 'success',
+    message: 'Successfully enrolled in MINTI priority waitlist.',
+    waitlist: entry,
+  });
+});
+
+app.get('/api/waitlist', (req, res) => {
+  res.json({ waitlist: waitlistStore, total: waitlistStore.length });
 });
 
 // Vite middleware in dev / Static files in production
