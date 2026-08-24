@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users collection: read and write
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+    
+    // Feedback collection: allow anyone to submit feedback and read back
+    match /feedback/{feedbackId} {
+      allow read, create: if true;
+      allow update, delete: if true;
+    }
+    
+    // Bug reports collection: allow create and read
+    match /bug_reports/{reportId} {
+      allow read, create: if true;
+      allow update, delete: if true;
+    }
+    
+    // Drafts collection
+    match /drafts/{draftId} {
+      allow read, write: if true;
+    }
+  }
+}

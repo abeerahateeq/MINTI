@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* ==========================================================================
+       UNIFIED REM-BASED TYPOGRAPHY SCALE
+       Base: 1rem = 16px
+       ========================================================================== */
+    --text-3xs: 0.625rem;    /* 10px - Micro badges, legal timestamps, sub-metadata */
+    --text-2xs: 0.6875rem;   /* 11px - Section labels, uppercase tags, pills */
+    --text-xs: 0.75rem;      /* 12px - Secondary body, action buttons, tooltips */
+    --text-sm: 0.875rem;     /* 14px - Primary UI text, form inputs, list items */
+    --text-base: 1rem;       /* 16px - Baseline reading prose, essay text */
+    --text-lg: 1.125rem;     /* 18px - Subheadings, callouts, lead paragraphs */
+    --text-xl: 1.25rem;      /* 20px - Card titles, section headers */
+    --text-2xl: 1.5rem;      /* 24px - Modal titles, primary bento headers */
+    --text-3xl: 1.875rem;    /* 30px - Major feature headers */
+    --text-4xl: 2.25rem;     /* 36px - Hero display typography */
+    --text-5xl: 3rem;        /* 48px - Grand editorial titles */
+
+    /* Typography Font Stacks: Scholarly & Professional */
+    --font-serif-display: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+    --font-serif-body: 'Newsreader', 'EB Garamond', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    /* Professional Black, Slate Gray & Scholarly Palette */
+    --color-charcoal-dark: #0D0F11;
+    --color-charcoal: #181A1E;
+    --color-charcoal-light: #24272E;
+    --color-slate-900: #0F172A;
+    --color-slate-800: #1E293B;
+    --color-slate-700: #334155;
+    --color-slate-600: #475569;
+    --color-slate-500: #64748B;
+    --color-slate-400: #94A3B8;
+    --color-slate-300: #CBD5E1;
+    --color-slate-200: #E2E8F0;
+    --color-slate-100: #F1F5F9;
+    --color-slate-50: #F8FAFC;
+
+    /* Deep Burgundy & Oxford Accents */
+    --color-burgundy: #5B1324;
+    --color-burgundy-dark: #420D1A;
+    --color-burgundy-light: #FDF2F4;
+    --color-burgundy-border: #E8B4C0;
+    --color-oxford: #1B382B;
+    --color-oxford-dark: #11261D;
+    --color-oxford-light: #EBF3EE;
+
+    /* Brass & Warm Accents */
+    --color-brass: #C5A059;
+    --color-brass-dark: #8C6D37;
+    --color-brass-light: #F6EEDC;
+
+    /* Canvas / Paper Backgrounds */
+    --color-canvas: #F8F7F4;
+    --color-canvas-subtle: #F2EFEA;
+    --color-paper: #FFFFFF;
+    --color-ink: #111827;
+    --color-ink-muted: #4B5563;
+    --color-ink-faint: #9CA3AF;
+    --color-border: #E5E7EB;
+    --color-border-subtle: #ECEAE5;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6, .font-serif-display {
+    font-family: var(--font-serif-display);
+    letter-spacing: -0.015em;
+  }
+
+  .font-serif-body, .prose-vintage {
+    font-family: var(--font-serif-body);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* ==========================================================================
+   STANDARDIZED TYPOGRAPHY UTILITIES
+   ========================================================================== */
+.text-scale-3xs { font-size: var(--text-3xs); line-height: 1.4; }
+.text-scale-2xs { font-size: var(--text-2xs); line-height: 1.45; }
+.text-scale-xs { font-size: var(--text-xs); line-height: 1.5; }
+.text-scale-sm { font-size: var(--text-sm); line-height: 1.55; }
+.text-scale-base { font-size: var(--text-base); line-height: 1.65; }
+.text-scale-lg { font-size: var(--text-lg); line-height: 1.5; }
+.text-scale-xl { font-size: var(--text-xl); line-height: 1.4; }
+.text-scale-2xl { font-size: var(--text-2xl); line-height: 1.3; }
+.text-scale-3xl { font-size: var(--text-3xl); line-height: 1.25; }
+.text-scale-4xl { font-size: var(--text-4xl); line-height: 1.15; }
+.text-scale-5xl { font-size: var(--text-5xl); line-height: 1.1; }
+
+/* Subtle Shadows */
+.shadow-vintage-xs {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.shadow-vintage-sm {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.shadow-vintage-md {
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+}
+
+.shadow-vintage-lg {
+  box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.05);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* ==========================================================================
+   PRINT MEDIA STYLING FOR SCHOLARLY PDF EXPORT
+   ========================================================================== */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #111827 !important;
+    font-size: 11pt !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .page-break {
+    page-break-before: always;
+  }
+
+  .academic-pdf-document {
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+  }
+}

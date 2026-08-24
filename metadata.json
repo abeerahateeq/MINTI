@@ -1,0 +1,8 @@
+{
+  "name": "MINTI",
+  "description": "A professional Socratic writing and research companion designed around researcher control, argument interrogation, language refinement, and explicit academic guardrails.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
