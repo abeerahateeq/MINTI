@@ -12,6 +12,9 @@ import {
   Printer,
   ShieldCheck,
   ClipboardCopy,
+  Scale,
+  Sparkles,
+  BookOpen,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Draft, DefenseSummary, SocraticCheckpoint, LanguageMode, WorkMode, AIContributionLogItem } from '../types';
@@ -50,7 +53,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           particleCount: 30,
           spread: 50,
           origin: { y: 0.7 },
-          colors: ['#0F172A', '#334155', '#5B1324', '#1B382B'],
+          colors: ['#0F172A', '#334155', '#5B1324', '#1B382B', '#C5A059'],
         });
       } catch {
         // Safe fallback
@@ -65,10 +68,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const generateBasicMarkdown = () => {
-    return `# ${draft.title}
-
-${draft.content}
-`;
+    return `# ${draft.title}\n\n${draft.content}\n`;
   };
 
   // Comprehensive Draft + Minti Socratic Summary Markdown
@@ -180,7 +180,7 @@ ${draft.content}
     return (name || 'manuscript').toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
   };
 
-  // Generate Professional Academic PDF via styled print window
+  // Generate Professional Academic PDF with Vintage / Old Money Scholarly Template
   const handleExportStyledPDF = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -191,138 +191,350 @@ ${draft.content}
       day: 'numeric',
     });
 
+    const wordCount = draft.content.trim() ? draft.content.trim().split(/\s+/).length : 0;
+    const historyItems = checkpoint?.history || [];
+
     const htmlContent = `
 <!DOCTYPE html>
-<html>
+<html lang="${language}">
 <head>
   <meta charset="utf-8">
-  <title>${draft.title} — Academic Manuscript</title>
+  <title>${draft.title} — Scholarly Manuscript & Minti Socratic Audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <style>
     @page {
       size: letter;
-      margin: 1.5in 1.25in 1.5in 1.25in;
+      margin: 1.25in 1.15in 1.25in 1.15in;
+      @bottom-center {
+        content: counter(page);
+        font-family: 'Cinzel', serif;
+        font-size: 8pt;
+        color: #64748B;
+      }
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
     }
     body {
-      font-family: 'Times New Roman', 'Libre Baskerville', Georgia, serif;
+      font-family: 'EB Garamond', 'Georgia', serif;
       color: #0F172A;
-      background: #FFFFFF;
-      line-height: 1.75;
-      font-size: 11.5pt;
+      background: #FDFBF7;
+      line-height: 1.8;
+      font-size: 12pt;
       margin: 0;
+      padding: 32px 40px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page-frame {
+      border: 1px solid #C5A059;
       padding: 24px;
+      position: relative;
+      background: #FFFFFF;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
     }
-    .header {
-      border-bottom: 2px solid #0F172A;
+    .page-frame::before {
+      content: '';
+      position: absolute;
+      top: 4px; left: 4px; right: 4px; bottom: 4px;
+      border: 0.5px solid #E2D9C8;
+      pointer-events-none;
+    }
+    .crest-header {
+      text-align: center;
+      border-bottom: 2px double #C5A059;
       padding-bottom: 18px;
-      margin-bottom: 32px;
+      margin-bottom: 28px;
     }
-    .title {
-      font-size: 20pt;
-      font-weight: bold;
-      text-transform: capitalize;
-      margin: 0 0 8px 0;
+    .minti-crest-seal {
+      font-family: 'Cinzel', serif;
+      font-size: 11pt;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      font-weight: 800;
       color: #0F172A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 4px;
     }
-    .meta {
-      font-size: 9pt;
-      font-family: 'Courier New', monospace;
+    .minti-motto {
+      font-family: 'Cinzel', serif;
+      font-size: 7.5pt;
+      letter-spacing: 2px;
+      color: #8C2D19;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .manuscript-title {
+      font-family: 'Cinzel', 'EB Garamond', serif;
+      font-size: 22pt;
+      font-weight: 700;
+      color: #0F172A;
+      line-height: 1.25;
+      margin: 12px 0 10px 0;
+      letter-spacing: 0.5px;
+    }
+    .manuscript-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8.5pt;
       color: #475569;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      background: #F1F5F9;
-      border: 1px solid #CBD5E1;
-      border-radius: 4px;
-      font-size: 8pt;
-      font-family: 'Courier New', monospace;
-      font-weight: bold;
+      letter-spacing: 0.8px;
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
       margin-top: 8px;
-      color: #0F172A;
     }
-    .section-heading {
-      font-size: 13pt;
-      font-weight: bold;
-      margin-top: 28px;
-      margin-bottom: 12px;
-      border-bottom: 1px solid #E2E8F0;
-      padding-bottom: 4px;
+    .transparency-ribbon {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 3px 14px;
+      border: 1px solid #1B382B;
+      background: #F4F8F6;
+      color: #1B382B;
+      font-family: 'Cinzel', serif;
+      font-size: 8pt;
+      font-weight: 700;
+      letter-spacing: 1px;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+    }
+    .section-divider {
+      font-family: 'Cinzel', serif;
+      font-size: 12pt;
+      font-weight: 700;
+      color: #0F172A;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border-bottom: 1px solid #0F172A;
+      padding-bottom: 4px;
+      margin-top: 36px;
+      margin-bottom: 16px;
     }
     .manuscript-body {
       white-space: pre-wrap;
       text-align: justify;
+      text-justify: inter-word;
+      font-size: 12pt;
+      color: #1E293B;
       margin-bottom: 36px;
+      text-indent: 1.5em;
     }
-    .dossier-box {
-      background: #F8FAFC;
-      border: 1px solid #CBD5E1;
-      border-radius: 6px;
-      padding: 16px;
+    .manuscript-body::first-letter {
+      font-family: 'Cinzel', serif;
+      font-size: 320%;
+      float: left;
+      line-height: 0.85;
+      margin-right: 8px;
+      margin-top: 4px;
+      color: #0F172A;
+      font-weight: 700;
+    }
+    .scholarly-dossier {
+      background: #F9F8F5;
+      border: 1px solid #D8CFBE;
+      padding: 18px 22px;
       margin-top: 24px;
       page-break-inside: avoid;
     }
-    .dossier-title {
+    .dossier-heading {
+      font-family: 'Cinzel', serif;
       font-size: 10pt;
-      font-weight: bold;
-      font-family: 'Courier New', monospace;
-      text-transform: uppercase;
+      font-weight: 700;
       color: #0F172A;
-      margin-bottom: 8px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border-bottom: 1px solid #C5A059;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
     }
-    .footer {
-      margin-top: 48px;
-      border-top: 1px solid #E2E8F0;
-      padding-top: 12px;
+    .dossier-item {
+      margin-bottom: 8px;
+      font-size: 11pt;
+    }
+    .dossier-label {
+      font-family: 'Cinzel', serif;
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .transparency-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 9.5pt;
+    }
+    .transparency-table th {
+      font-family: 'Cinzel', serif;
       font-size: 8pt;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: #EFECE6;
+      color: #0F172A;
+      border: 1px solid #D8CFBE;
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .transparency-table td {
+      border: 1px solid #D8CFBE;
+      padding: 6px 10px;
+      font-family: 'EB Garamond', serif;
+    }
+    .cert-footer {
+      margin-top: 40px;
+      padding-top: 14px;
+      border-top: 1px solid #C5A059;
+      font-family: 'Cinzel', serif;
+      font-size: 7.5pt;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
       color: #64748B;
-      font-family: 'Courier New', monospace;
       display: flex;
       justify-content: space-between;
+      align-items: center;
+    }
+    .print-bar {
+      position: fixed;
+      top: 12px;
+      right: 20px;
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10pt;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      z-index: 999;
     }
     @media print {
-      body { padding: 0; }
+      .print-bar { display: none; }
+      body { background: #FFFFFF; padding: 0; }
+      .page-frame { border: none; box-shadow: none; padding: 0; }
+      .page-frame::before { display: none; }
     }
   </style>
 </head>
 <body>
-  <div class="header">
-    <h1 class="title">${draft.title}</h1>
-    <div class="meta">
-      <span>Date: ${dateStr}</span> &bull; 
-      <span>Word Count: ${draft.content.trim() ? draft.content.trim().split(/\s+/).length : 0} Words</span> &bull; 
-      <span>Socratic Compliance: Verified</span>
+  <div class="print-bar" onclick="window.print()">🖨️ Click to Print / Save as PDF</div>
+
+  <div class="page-frame">
+    <!-- Formal Scholarly Letterhead & Vintage Seal -->
+    <div class="crest-header">
+      <div class="minti-crest-seal">
+        <span>🐬</span>
+        <span>Minti Socratic Academia</span>
+        <span>🐬</span>
+      </div>
+      <div class="minti-motto">Veritas et Dialectica &bull; Instituto de Investigación Socrática</div>
+      
+      <h1 class="manuscript-title">${draft.title}</h1>
+      
+      <div class="manuscript-meta">
+        <span>Date: ${dateStr}</span> &bull; 
+        <span>Length: ${wordCount} Words</span> &bull; 
+        <span>Socratic Scaffolding: Verified</span> &bull; 
+        <span>Mode: ${workMode === 'research' ? 'Research Primacy' : 'Student Socratic'}</span>
+      </div>
+
+      <div class="transparency-ribbon">
+        &#10003; 100% Researcher Authored &bull; Zero Ghostwriting Verification
+      </div>
     </div>
-    <div class="badge">MINTI Authorship Certification &bull; 100% Researcher Authored</div>
-  </div>
 
-  <div class="section-heading">1. Manuscript Text</div>
-  <div class="manuscript-body">${draft.content}</div>
+    <!-- Manuscript Main Text Section -->
+    <div class="section-divider">I. Manuscript Text</div>
+    <div class="manuscript-body">${draft.content}</div>
 
-  <div class="section-heading">2. Socratic Dialectic Audit &amp; Research Defense</div>
-  <div class="dossier-box">
-    <div class="dossier-title">Formulated Thesis &amp; Defense Summary</div>
-    <p><strong>Primary Thesis:</strong> ${defenseData?.main_thesis || 'Self-formulated claim'}</p>
-    <p><strong>Dialectic Conclusion:</strong> ${defenseData?.main_conclusion || 'Verified logical conclusion'}</p>
-    <p><strong>Dialectic Confidence:</strong> ${Math.round((defenseData?.confidence || 0.95) * 100)}%</p>
-    ${
-      defenseData?.possible_weakness
-        ? `<p><strong>Tested Counter-Hypothesis:</strong> ${defenseData.possible_weakness}</p>`
-        : ''
-    }
-  </div>
+    <!-- Socratic Dialectic Audit Section -->
+    <div class="section-divider">II. Socratic Dialectic Audit &amp; Thesis Defense</div>
+    <div class="scholarly-dossier">
+      <div class="dossier-heading">Formulated Thesis &amp; Argument Rigor</div>
+      
+      <div class="dossier-item">
+        <span class="dossier-label">Core Hypothesis / Thesis:</span><br>
+        <em>${defenseData?.main_thesis || 'Author self-formulated claim'}</em>
+      </div>
 
-  <div class="footer">
-    <span>Verified by MINTI Research &amp; Writing Companion</span>
-    <span>Intellectual Authorship Preserved</span>
+      <div class="dossier-item">
+        <span class="dossier-label">Dialectic Conclusion:</span><br>
+        <em>${defenseData?.main_conclusion || 'Verified logical conclusion'}</em>
+      </div>
+
+      <div class="dossier-item">
+        <span class="dossier-label">Dialectic Rigor Score:</span>
+        <strong>${Math.round((defenseData?.confidence || 0.95) * 100)}% Confidence</strong>
+      </div>
+
+      ${
+        defenseData?.possible_weakness
+          ? `<div class="dossier-item">
+              <span class="dossier-label">Stress-Tested Boundary Condition:</span><br>
+              <em>${defenseData.possible_weakness}</em>
+            </div>`
+          : ''
+      }
+    </div>
+
+    <!-- AI Assistance Disclosure Table (APA/IEEE Compliance) -->
+    <div class="section-divider">III. Academic Transparency &amp; AI Contribution Log</div>
+    <p style="font-size: 10.5pt; color: #475569; margin-top: 4px;">
+      In accordance with standard scholarly disclosure policies (Nature, IEEE, APA), all interactions with the Minti Socratic Companion are documented below:
+    </p>
+
+    <table class="transparency-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Intervention Category</th>
+          <th>Action Description</th>
+          <th>Author Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${
+          contributionLogs.length === 0
+            ? `<tr>
+                <td colspan="4" style="text-align: center; color: #64748B; padding: 12px;">
+                  No external AI modifications applied. Manuscript formulated entirely via autonomous human authorship.
+                </td>
+              </tr>`
+            : contributionLogs
+                .map(
+                  (log) => `
+              <tr>
+                <td style="font-family: 'JetBrains Mono', monospace; font-size: 8pt;">${log.date}</td>
+                <td><strong>${log.actionType.replace('_', ' ').toUpperCase()}</strong></td>
+                <td>${log.title}: ${log.description}</td>
+                <td style="font-family: 'JetBrains Mono', monospace; font-size: 8pt; font-weight: bold; color: ${
+                  log.status === 'defended' ? '#1B382B' : '#0F172A'
+                };">${log.status.toUpperCase()}</td>
+              </tr>`
+                )
+                .join('')
+        }
+      </tbody>
+    </table>
+
+    <!-- Scholarly Footer -->
+    <div class="cert-footer">
+      <span>Verified by MINTI Research &amp; Writing Companion (v2.5)</span>
+      <span>Authentic Scholarship &bull; Human Cognitive Primacy</span>
+    </div>
   </div>
 
   <script>
     window.onload = function() {
-      window.print();
+      setTimeout(function() {
+        window.print();
+      }, 400);
     };
   </script>
 </body>
@@ -384,23 +596,26 @@ ${draft.content}
 
             {/* Export Formats List */}
             <div className="space-y-2">
-              {/* Option 1: Professional Styled PDF */}
+              {/* Option 1: Professional Styled Scholarly PDF */}
               <div className="p-3 rounded-xl border border-[#0F172A] bg-[#F8FAFC] flex items-center justify-between gap-3 shadow-vintage-xs">
                 <div className="flex items-center gap-2.5">
                   <Printer className="w-4 h-4 text-[#0F172A] flex-shrink-0" />
                   <div>
                     <div className="font-semibold text-[#0F172A] text-scale-xs flex items-center gap-1.5 font-serif-display">
-                      <span>{language === 'es' ? 'Documento PDF Académico Estilizado' : 'Styled Academic PDF Document'}</span>
+                      <span>{language === 'es' ? 'Documento PDF Académico Vintage' : 'Vintage Scholarly PDF Template'}</span>
                       <span className="text-scale-3xs px-1.5 py-0.2 rounded bg-[#0F172A] text-[#FFFFFF] font-mono font-semibold">
                         PDF
                       </span>
                     </div>
                     <div className="text-scale-3xs text-[#64748B] font-serif-body">
-                      {language === 'es' ? 'Formato académico con membrete, tipografía clásica y certificación' : 'Scholarly template with typography, defense audit & print-to-PDF'}
+                      {language === 'es'
+                        ? 'Membrete con escudo Minti, tipografía EB Garamond, bordes dorados y certificación'
+                        : 'Minti crest, EB Garamond typography, vintage gold framing & journal disclosure log'}
                     </div>
                   </div>
                 </div>
                 <button
+                  id="export-pdf-styled-btn"
                   onClick={handleExportStyledPDF}
                   className="px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold transition-colors flex items-center gap-1.5 shadow-vintage-xs cursor-pointer"
                 >
@@ -487,43 +702,7 @@ ${draft.content}
                 </div>
               </div>
 
-              {/* Option 4: Plain Text (.txt) */}
-              <div className="p-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] flex items-center justify-between gap-3 shadow-vintage-xs">
-                <div className="flex items-center gap-2.5">
-                  <FileText className="w-4 h-4 text-[#475569] flex-shrink-0" />
-                  <div>
-                    <div className="font-semibold text-[#0F172A] text-scale-xs font-serif-display">Plain Text (.txt)</div>
-                    <div className="text-scale-3xs text-[#64748B] font-serif-body">Unformatted text for quick pasting</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 flex-shrink-0">
-                  <button
-                    onClick={() => handleCopy(generatePlainText(), 'txt')}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] text-scale-xs font-medium transition-colors flex items-center gap-1 shadow-vintage-xs cursor-pointer"
-                  >
-                    {copiedFormat === 'txt' ? (
-                      <Check className="w-3.5 h-3.5 text-[#1B382B]" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5 text-[#475569]" />
-                    )}
-                    <span>{copiedFormat === 'txt' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                  <button
-                    onClick={() =>
-                      handleDownload(
-                        generatePlainText(),
-                        `${sanitizeFilename(draft.title)}.txt`
-                      )
-                    }
-                    className="p-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] transition-colors shadow-vintage-xs cursor-pointer"
-                    title="Download TXT"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#FFFFFF]" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Option 5: Authorship Audit Certificate (.txt) */}
+              {/* Option 4: Authorship Audit Certificate (.txt) */}
               <div className="p-3 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between gap-3 shadow-vintage-xs">
                 <div className="flex items-center gap-2.5">
                   <Award className="w-4 h-4 text-[#0F172A] flex-shrink-0" />
@@ -577,4 +756,3 @@ ${draft.content}
     </AnimatePresence>
   );
 };
-

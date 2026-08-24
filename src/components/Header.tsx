@@ -21,6 +21,8 @@ import {
   ShieldCheck,
   GraduationCap,
   FlaskConical,
+  Waves,
+  Compass,
 } from 'lucide-react';
 import { PersonaMode, Draft, UserProfile, LanguageMode, WorkMode } from '../types';
 import { MintiAvatar } from './MintiAvatar';
@@ -45,6 +47,9 @@ interface HeaderProps {
   onToggleLanguage: (lang: LanguageMode) => void;
   workMode: WorkMode;
   onToggleWorkMode: (mode: WorkMode) => void;
+  isMintiModeActive?: boolean;
+  onToggleMintiMode?: () => void;
+  onTriggerOceanicDive?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -65,6 +70,9 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleLanguage,
   workMode,
   onToggleWorkMode,
+  isMintiModeActive = true,
+  onToggleMintiMode,
+  onTriggerOceanicDive,
 }) => {
   const [draftMenuOpen, setDraftMenuOpen] = useState(false);
   const t = translations[language];
@@ -110,40 +118,46 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header
       id="app-header"
-      className="w-full bg-[#FFFFFF] border-b border-[#E2E8F0] px-4 sm:px-6 py-2.5 sticky top-0 z-30 shadow-vintage-xs"
+      className="w-full bg-[#FFFFFF] border-b border-[#E2E8F0] px-3 sm:px-6 py-2.5 sticky top-0 z-30 shadow-vintage-xs"
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-        {/* Left: MINTI Logo + Draft Selector + Mode Badge */}
-        <div className="flex items-center gap-3">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
+        {/* Left: MINTI Logo + Mascot + Draft Selector + Work Mode Badge */}
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={onNavigateHome}
-            title="MINTI Home"
-            className="flex items-center gap-2.5 py-1 px-1.5 rounded-lg hover:bg-[#F8FAFC] transition-colors text-left group"
+            title="MINTI Home — Click to return to landing"
+            className="flex items-center gap-2 py-1 px-1.5 rounded-lg hover:bg-[#F8FAFC] transition-colors text-left group"
           >
-            <MintiAvatar mode={currentMode} size="sm" isThinking={isAnalyzing} showStatusPill={false} />
+            <MintiAvatar
+              mode={currentMode}
+              size="sm"
+              isThinking={isAnalyzing}
+              showStatusPill={false}
+              onDolphinJump={onTriggerOceanicDive}
+            />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-scale-base font-serif-display font-bold tracking-tight text-[#0F172A] group-hover:text-[#1E293B] transition-colors">
                   MINTI
                 </span>
-                <span className="hidden sm:inline-block text-scale-3xs font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#0F172A] text-[#FFFFFF] font-semibold">
+                <span className="hidden md:inline-block text-scale-3xs font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#0F172A] text-[#FFFFFF] font-semibold">
                   {workMode === 'research' ? 'Research' : 'Student'}
                 </span>
               </div>
             </div>
           </button>
 
-          <span className="text-[#CBD5E1]">/</span>
+          <span className="text-[#CBD5E1] hidden xs:inline">/</span>
 
           {/* Draft Selector Dropdown */}
           <div className="relative">
             <button
               id="draft-selector-btn"
               onClick={() => setDraftMenuOpen(!draftMenuOpen)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-scale-xs font-medium text-[#0F172A] transition-colors shadow-vintage-xs"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-scale-xs font-medium text-[#0F172A] transition-colors shadow-vintage-xs"
             >
               <Feather className="w-3.5 h-3.5 text-[#475569]" />
-              <span className="max-w-[110px] sm:max-w-[160px] truncate font-serif-display font-medium">
+              <span className="max-w-[90px] sm:max-w-[150px] truncate font-serif-display font-medium">
                 {currentDraft ? currentDraft.title : 'Select Manuscript'}
               </span>
               <span className="text-[#94A3B8] text-scale-3xs">▾</span>
@@ -232,8 +246,33 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
+          {/* Socratic MINTI Mode Toggle Button */}
+          <button
+            id="minti-companion-mode-toggle"
+            onClick={onToggleMintiMode}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-scale-3xs font-mono font-semibold transition-all cursor-pointer border shadow-vintage-xs ${
+              isMintiModeActive
+                ? 'bg-[#0284C7]/10 text-[#0284C7] border-[#38BDF8]/40 hover:bg-[#0284C7]/20 ring-1 ring-[#38BDF8]/50'
+                : 'bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0] hover:text-[#0F172A]'
+            }`}
+            title="Toggle Minti Socratic Companion persona (proactive dialectic inquiry)"
+          >
+            <span className="text-xs">🐬</span>
+            <span className="hidden sm:inline">
+              Minti Mode: {isMintiModeActive ? 'Active' : 'Off'}
+            </span>
+            <span className="sm:hidden">
+              Minti: {isMintiModeActive ? 'ON' : 'OFF'}
+            </span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                isMintiModeActive ? 'bg-[#0284C7] animate-pulse' : 'bg-[#94A3B8]'
+              }`}
+            />
+          </button>
+
           {/* Mode Switcher: Research Mode vs Student Mode */}
-          <div className="hidden lg:flex items-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-0.5 text-scale-3xs font-mono font-semibold">
+          <div className="hidden xl:flex items-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-0.5 text-scale-3xs font-mono font-semibold">
             <button
               onClick={() => onToggleWorkMode('research')}
               className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
@@ -261,13 +300,26 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Center/Right: Language Toggle + Focus Timer + XP + Auth */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* Center/Right: Ocean Easter Egg + Language Toggle + Focus Timer + XP + Auth */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Fun Oceanic Dive Easter Egg Button */}
+          {onTriggerOceanicDive && (
+            <button
+              id="ocean-dive-easter-egg-btn"
+              onClick={onTriggerOceanicDive}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0284C7]/10 hover:bg-[#0284C7]/20 border border-[#38BDF8]/40 text-[#0284C7] text-scale-3xs font-mono font-semibold transition-colors shadow-vintage-xs cursor-pointer"
+              title="Dive into deep waters with Minti the Dolphin!"
+            >
+              <Waves className="w-3 h-3 text-[#0284C7] animate-pulse" />
+              <span className="hidden md:inline">Ocean Dive</span>
+            </button>
+          )}
+
           {/* Language Toggle: EN / ES */}
           <div className="flex items-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-0.5 text-scale-3xs font-mono font-semibold">
             <button
               onClick={() => onToggleLanguage('en')}
-              className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+              className={`px-1.5 sm:px-2 py-0.5 rounded transition-colors cursor-pointer ${
                 language === 'en'
                   ? 'bg-[#0F172A] text-[#FFFFFF]'
                   : 'text-[#64748B] hover:text-[#0F172A]'
@@ -278,7 +330,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               onClick={() => onToggleLanguage('es')}
-              className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+              className={`px-1.5 sm:px-2 py-0.5 rounded transition-colors cursor-pointer ${
                 language === 'es'
                   ? 'bg-[#0F172A] text-[#FFFFFF]'
                   : 'text-[#64748B] hover:text-[#0F172A]'
@@ -292,7 +344,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Focus Session Timer */}
           <div
             id="focus-session-widget"
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-scale-xs text-[#475569] shadow-vintage-xs"
+            className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-scale-xs text-[#475569] shadow-vintage-xs"
             title="Focus Session — Active scholarly thinking time"
           >
             <Clock className={`w-3.5 h-3.5 ${isTimerRunning ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`} />
@@ -301,14 +353,14 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
             <button
               onClick={() => setIsTimerRunning(!isTimerRunning)}
-              className="p-1 hover:text-[#0F172A] rounded transition-colors text-[#475569] ml-0.5 cursor-pointer"
+              className="p-0.5 hover:text-[#0F172A] rounded transition-colors text-[#475569] cursor-pointer"
               title={isTimerRunning ? "Pause" : "Resume"}
             >
               {isTimerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             </button>
             <button
               onClick={handleResetTimer}
-              className="p-1 hover:text-[#0F172A] rounded transition-colors text-[#94A3B8] cursor-pointer"
+              className="p-0.5 hover:text-[#0F172A] rounded transition-colors text-[#94A3B8] cursor-pointer"
               title="Reset"
             >
               <RotateCcw className="w-2.5 h-2.5" />
@@ -319,12 +371,12 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             id="xp-counter-badge"
             onClick={onOpenProfile}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F1F5F9] transition-colors text-scale-xs font-semibold shadow-vintage-xs cursor-pointer"
+            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F1F5F9] transition-colors text-scale-xs font-semibold shadow-vintage-xs cursor-pointer"
             title="Critical Thinking XP & Dialectic Streak"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" />
             <span className="font-mono">{profile.xp} XP</span>
-            <div className="hidden sm:flex items-center gap-1 pl-1.5 border-l border-[#E2E8F0] text-[#64748B] font-normal">
+            <div className="hidden lg:flex items-center gap-1 pl-1.5 border-l border-[#E2E8F0] text-[#64748B] font-normal">
               <Flame className="w-3 h-3 text-[#5B1324]" />
               <span className="font-mono">{profile.streak}d</span>
             </div>
@@ -334,20 +386,20 @@ export const Header: React.FC<HeaderProps> = ({
           {isGuest ? (
             <button
               onClick={onOpenGoogleAuth}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs transition-colors cursor-pointer"
               title={t.signInWithGoogle}
             >
               <LogIn className="w-3 h-3 text-[#CBD5E1]" />
-              <span className="hidden sm:inline">Sign In</span>
+              <span className="hidden md:inline">Sign In</span>
             </button>
           ) : (
             <button
               onClick={onOpenProfile}
-              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] text-scale-xs font-medium hover:bg-[#F1F5F9] transition-colors cursor-pointer"
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] text-scale-xs font-medium hover:bg-[#F1F5F9] transition-colors cursor-pointer"
               title="Signed in"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#1B382B]" />
-              <span className="truncate max-w-[100px] font-serif-display">{profile.displayName}</span>
+              <span className="truncate max-w-[90px] font-serif-display">{profile.displayName}</span>
             </button>
           )}
 
@@ -355,7 +407,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             id="open-feedback-btn"
             onClick={onOpenFeedback}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer font-serif-display"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer font-serif-display"
             title="Feedback & Bug Reports"
           >
             <MessageSquare className="w-3.5 h-3.5 text-[#5B1324]" />
@@ -376,4 +428,3 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
-

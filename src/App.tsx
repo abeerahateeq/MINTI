@@ -24,6 +24,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { ImportModal } from './components/ImportModal';
 import { GoogleAuthModal } from './components/GoogleAuthModal';
 import { MilestoneCelebrationModal } from './components/MilestoneCelebrationModal';
+import { OceanicEasterEgg } from './components/OceanicEasterEgg';
 import { LandingPage } from './components/LandingPage';
 import { syncUserToFirestore } from './lib/firebase';
 import {
@@ -115,6 +116,15 @@ export default function App() {
     const saved = localStorage.getItem('tc_work_mode');
     return saved === 'student' ? 'student' : 'research';
   });
+
+  // Minti Companion Mode (Socratic Dolphin Persona toggle)
+  const [isMintiModeActive, setIsMintiModeActive] = useState<boolean>(() => {
+    const saved = localStorage.getItem('tc_minti_mode');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  // Oceanic Dive / Dolphin Jump Easter Egg
+  const [isOceanicEasterEggOpen, setIsOceanicEasterEggOpen] = useState(false);
 
   const [drafts, setDrafts] = useState<Draft[]>(() => {
     const saved = localStorage.getItem('tc_drafts');
@@ -231,6 +241,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('tc_work_mode', workMode);
   }, [workMode]);
+
+  useEffect(() => {
+    localStorage.setItem('tc_minti_mode', isMintiModeActive.toString());
+  }, [isMintiModeActive]);
 
   useEffect(() => {
     localStorage.setItem('tc_drafts', JSON.stringify(drafts));
@@ -466,6 +480,19 @@ export default function App() {
     showToast('Feedback submitted & tracked in profile!', 10);
   };
 
+  const handleQuickFeedback = (feedback: Omit<FeedbackItem, 'id' | 'createdAt'>) => {
+    const newFeedback: FeedbackItem = {
+      ...feedback,
+      id: `fb-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      userEmail: profile.email,
+      status: 'submitted',
+    };
+    setFeedbackHistory((prev) => [newFeedback, ...prev]);
+    awardXP(15, 'Contributed Scholar Feedback');
+    showToast('Feedback recorded! +15 Thinking XP', 15);
+  };
+
   const handleDeleteFeedbackItem = (id: string) => {
     setFeedbackHistory((prev) => prev.filter((item) => item.id !== id));
     showToast('Report removed from profile history');
@@ -492,6 +519,7 @@ export default function App() {
           frustration_signals: frustrationSignals,
           language,
           work_mode: workMode,
+          minti_mode: isMintiModeActive,
         }),
       });
       const data = await resp.json();
@@ -565,6 +593,7 @@ export default function App() {
           issue_type: activeCheckpoint.issue_type,
           language,
           work_mode: workMode,
+          minti_mode: isMintiModeActive,
         }),
       });
       const data = await resp.json();
@@ -663,6 +692,7 @@ export default function App() {
           history: activeCheckpoint.history,
           language,
           work_mode: workMode,
+          minti_mode: isMintiModeActive,
         }),
       });
       const data = await resp.json();
@@ -822,6 +852,8 @@ export default function App() {
           }}
           onOpenFeedback={() => setIsFeedbackModalOpen(true)}
           onSignOutToGuest={handleSignOutToGuest}
+          onTriggerOceanicDive={() => setIsOceanicEasterEggOpen(true)}
+          onSubmitQuickFeedback={handleQuickFeedback}
           isLoggedIn={profile.email !== 'guest@thinkingcopilot.app'}
           userName={profile.displayName}
         />
@@ -852,11 +884,17 @@ export default function App() {
           }}
           language={language}
         />
+
+        {/* Oceanic Easter Egg with jumping dolphin */}
+        <OceanicEasterEgg
+          isOpen={isOceanicEasterEggOpen}
+          onClose={() => setIsOceanicEasterEggOpen(false)}
+        />
       </>
     );
   }
 
-  // Workspace View (Bento Grid Architecture in Professional Black, Slate & Oxford Green)
+  // Workspace View (Bento Grid Architecture in Scholarly Vintage Tone)
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-serif-body select-text selection:bg-[#CBD5E1]">
       {/* Header Bar */}
@@ -878,6 +916,9 @@ export default function App() {
         onToggleLanguage={setLanguage}
         workMode={workMode}
         onToggleWorkMode={setWorkMode}
+        isMintiModeActive={isMintiModeActive}
+        onToggleMintiMode={() => setIsMintiModeActive((prev) => !prev)}
+        onTriggerOceanicDive={() => setIsOceanicEasterEggOpen(true)}
       />
 
       {/* Main Bento Grid Container */}
@@ -1106,7 +1147,9 @@ export default function App() {
         defenseData={defenseData}
         checkpoint={activeCheckpoint}
         xpEarned={profile.xp}
+        contributionLogs={contributionLogs}
         language={language}
+        workMode={workMode}
       />
 
       <FeedbackModal
@@ -1151,6 +1194,12 @@ export default function App() {
           language={language}
         />
       )}
+
+      {/* Oceanic Easter Egg */}
+      <OceanicEasterEgg
+        isOpen={isOceanicEasterEggOpen}
+        onClose={() => setIsOceanicEasterEggOpen(false)}
+      />
     </div>
   );
 }

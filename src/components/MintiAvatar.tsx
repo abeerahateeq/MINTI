@@ -7,6 +7,7 @@ import {
   LifeBuoy,
   Lightbulb,
   Zap,
+  Waves,
 } from 'lucide-react';
 import { PersonaMode } from '../types';
 
@@ -17,38 +18,39 @@ interface MintiAvatarProps {
   className?: string;
   showStatusPill?: boolean;
   interactive?: boolean;
+  onDolphinJump?: () => void;
 }
 
-type IdleState = 'idle' | 'blink' | 'nod' | 'tilt' | 'look';
+type IdleState = 'idle' | 'blink' | 'nod' | 'tilt' | 'swim';
 
 export const MintiAvatar: React.FC<MintiAvatarProps> = ({
   mode,
   size = 'md',
   isThinking = false,
   className = '',
-  showStatusPill = true,
   interactive = true,
+  onDolphinJump,
 }) => {
   const [isWinking, setIsWinking] = useState(false);
   const [clickSparkle, setClickSparkle] = useState(false);
   const [bubbleText, setBubbleText] = useState<string | null>(null);
   const [idleAction, setIdleAction] = useState<IdleState>('idle');
 
-  // Randomized idle behavior loop
+  // Duolingo-style randomized lively idle behavior loop
   useEffect(() => {
     if (isThinking) return;
 
-    const idleActions: IdleState[] = ['blink', 'nod', 'tilt', 'look'];
+    const idleActions: IdleState[] = ['blink', 'nod', 'tilt', 'swim'];
     const interval = setInterval(() => {
       const nextAction = idleActions[Math.floor(Math.random() * idleActions.length)];
       setIdleAction(nextAction);
 
       const timeout = setTimeout(() => {
         setIdleAction('idle');
-      }, 1000);
+      }, 1200);
 
       return () => clearTimeout(timeout);
-    }, 4000 + Math.random() * 3000);
+    }, 3500 + Math.random() * 2500);
 
     return () => clearInterval(interval);
   }, [isThinking]);
@@ -57,51 +59,47 @@ export const MintiAvatar: React.FC<MintiAvatarProps> = ({
     switch (mode) {
       case 'detective':
         return {
-          title: 'Detective',
+          title: 'Dialectic Detective Dolphin',
           icon: Search,
           accentColor: '#0F172A',
-          borderColor: 'border-[#334155]',
           quips: [
-            'What is the empirical premise backing this?',
-            'Premise A and Conclusion B need a tighter bridge.',
-            'I spot an implicit assumption right here.',
+            '🐬 What is the empirical premise backing this?',
+            '🐬 Premise A and Conclusion B need a tighter bridge.',
+            '🐬 I spot an implicit assumption swimming beneath!',
           ],
         };
       case 'hype':
         return {
-          title: 'Hype Peer',
+          title: 'Academic Ally Dolphin',
           icon: Sparkles,
           accentColor: '#1B382B',
-          borderColor: 'border-[#1B382B]',
           quips: [
-            'Your counter-argument handling is solid.',
-            'Clear distinction between causality and correlation!',
-            'This reasoning is disciplined and coherent.',
+            '🐬 Lucid distinction! Deep waters, clear reasoning!',
+            '🐬 Solid counter-argument defense!',
+            '🐬 This logic is streamlined and airtight!',
           ],
         };
       case 'rescue':
         return {
-          title: 'Rescue',
+          title: 'Rescue Scaffolding Dolphin',
           icon: LifeBuoy,
           accentColor: '#5B1324',
-          borderColor: 'border-[#5B1324]',
           quips: [
-            "Let's break this claim down step-by-step.",
-            'No rush — start with a single clear premise.',
-            'I am here to scaffold three distinct angles.',
+            "🐬 Let's break this claim down step-by-step.",
+            '🐬 Take a breath — start with a single clear premise.',
+            '🐬 I am here to scaffold three distinct angles.',
           ],
         };
       case 'curious':
       default:
         return {
-          title: 'Curious Peer',
+          title: 'Curious Scholar Dolphin',
           icon: Compass,
-          accentColor: '#0F172A',
-          borderColor: 'border-[#1E293B]',
+          accentColor: '#0284C7',
           quips: [
-            'What leads you to that conclusion?',
-            'How would someone argue the opposite?',
-            'Can you clarify that core definition?',
+            '🐬 What leads you to that conclusion?',
+            '🐬 How would someone argue the opposite?',
+            '🐬 Can we clarify that core definition?',
           ],
         };
     }
@@ -110,47 +108,62 @@ export const MintiAvatar: React.FC<MintiAvatarProps> = ({
   const modeInfo = getModeInfo();
 
   const sizeDimensions = {
-    sm: { container: 'w-8 h-8', svg: 24, eyeR: 2.2 },
-    md: { container: 'w-12 h-12', svg: 36, eyeR: 3.2 },
-    lg: { container: 'w-16 h-16', svg: 48, eyeR: 4.2 },
-    xl: { container: 'w-24 h-24', svg: 72, eyeR: 6.5 },
+    sm: { container: 'w-8 h-8', svgSize: 'w-7 h-7' },
+    md: { container: 'w-12 h-12', svgSize: 'w-11 h-11' },
+    lg: { container: 'w-16 h-16', svgSize: 'w-14 h-14' },
+    xl: { container: 'w-24 h-24', svgSize: 'w-20 h-20' },
   };
 
-  const handleClick = () => {
+  const handleClick = (e: React.MouseEvent) => {
     if (!interactive) return;
+    e.stopPropagation();
+
     setIsWinking(true);
     setClickSparkle(true);
     const randomQuip = modeInfo.quips[Math.floor(Math.random() * modeInfo.quips.length)];
     setBubbleText(randomQuip);
-    setTimeout(() => setIsWinking(false), 800);
-    setTimeout(() => setClickSparkle(false), 1100);
-    setTimeout(() => setBubbleText(null), 3000);
+
+    if (onDolphinJump && Math.random() > 0.6) {
+      onDolphinJump();
+    }
+
+    setTimeout(() => setIsWinking(false), 900);
+    setTimeout(() => setClickSparkle(false), 1200);
+    setTimeout(() => setBubbleText(null), 3200);
   };
 
-  // Idle movement transform
+  // Duolingo-like animated movements
   const getIdleAnimation = () => {
     if (isThinking) {
       return {
-        y: [-1.5, 1.5, -1.5],
-        rotate: [0, -1.5, 1.5, 0],
-        scale: [1, 1.03, 1],
+        y: [-2, 2, -2],
+        rotate: [0, -3, 3, 0],
+        scale: [1, 1.05, 1],
       };
     }
     if (isWinking) {
-      return { scale: 1.06, rotate: -3 };
+      return {
+        scale: [1, 1.12, 1],
+        rotate: [-6, 6, 0],
+        y: [-4, 0],
+      };
     }
     switch (idleAction) {
       case 'nod':
-        return { y: [0, 2, 0], rotate: 0, scale: 1 };
+        return { y: [0, -3, 0], rotate: [0, 2, 0], scale: 1 };
       case 'tilt':
-        return { rotate: [0, -4, 0], y: 0, scale: 1.01 };
-      case 'look':
-        return { x: [0, 2, -2, 0], y: 0, scale: 1 };
+        return { rotate: [0, -6, 4, 0], y: [-1, 1, 0], scale: 1.02 };
+      case 'swim':
+        return { x: [-2, 2, -2], y: [-2, 1, -2], rotate: [-2, 2, -2] };
       case 'blink':
-        return { scaleY: [1, 0.94, 1], y: 0 };
+        return { scaleY: [1, 0.92, 1], y: 0 };
       case 'idle':
       default:
-        return { y: [-1, 1, -1], rotate: 0, scale: 1 };
+        return {
+          y: [-1.5, 1.5, -1.5],
+          rotate: [0, 1.5, -1.5, 0],
+          scale: 1,
+        };
     }
   };
 
@@ -158,163 +171,176 @@ export const MintiAvatar: React.FC<MintiAvatarProps> = ({
 
   return (
     <div
-      id="minti-avatar-container"
+      id="minti-dolphin-avatar-root"
       className={`relative flex items-center justify-center select-none ${className}`}
       onClick={handleClick}
-      title="Minti — Socratic Companion (Click to interact)"
+      title="Minti the Scholarly Dolphin — Socratic Companion (Click to interact)"
     >
-      {/* Refined Monochrome Minti Stage */}
+      {/* Animated Dolphin Avatar Stage */}
       <motion.div
         animate={getIdleAnimation()}
         transition={{
           repeat: idleAction === 'idle' || isThinking ? Infinity : 1,
-          duration: isThinking ? 1.8 : idleAction === 'idle' ? 3.5 : 0.8,
+          duration: isThinking ? 1.6 : idleAction === 'idle' ? 3.0 : 0.8,
           ease: 'easeInOut',
         }}
-        className={`relative ${sizeDimensions[size].container} rounded-xl bg-[#0F172A] border border-[#334155] shadow-vintage-xs flex items-center justify-center transition-all duration-200 cursor-pointer group hover:border-[#64748B] hover:shadow-vintage-sm overflow-hidden`}
+        className={`relative ${sizeDimensions[size].container} rounded-xl bg-gradient-to-b from-[#0F172A] to-[#1E293B] border border-[#334155] shadow-vintage-xs flex items-center justify-center transition-all duration-200 cursor-pointer group hover:border-[#38BDF8] hover:shadow-vintage-sm overflow-hidden`}
       >
-        {/* Custom Monochrome Socratic Minti Face Vector */}
+        {/* Custom Vector Scholarly Dolphin with Graduation Cap & Monocle */}
         <svg
           viewBox="0 0 48 48"
-          className="w-full h-full p-1 text-[#F8FAFC]"
+          className={`${sizeDimensions[size].svgSize} text-[#FFFFFF]`}
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          {/* Subtle Oxford/Slate Gradient Background */}
+          {/* Oceanic Deep Background */}
           <rect width="48" height="48" rx="10" fill="#0F172A" />
 
-          {/* Academic Head Outline / Hood */}
+          {/* Water wave ripple subtle glow */}
+          <circle cx="24" cy="24" r="18" stroke="#0284C7" strokeWidth="0.8" strokeDasharray="3 3" opacity="0.4" />
+
+          {/* Dolphin Body (Curved Socratic Dolphin) */}
           <path
-            d="M12 20C12 13.3726 17.3726 8 24 8C30.6274 8 36 13.3726 36 20V34C36 37.3137 33.3137 40 30 40H18C14.6863 40 12 37.3137 12 34V20Z"
-            fill="#1E293B"
-            stroke="#475569"
-            strokeWidth="1.5"
+            d="M8 28C12 29 18 33 23 31C29 29 35 22 41 20C44 19 46 21 46 22C45 25 39 28 34 30C27 34 19 36 12 35C9 34 7 31 8 28Z"
+            fill="url(#mintiDolphinGrad)"
+            stroke="#38BDF8"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
           />
 
-          {/* Scholar Ear Tufts / Brow Wings */}
+          {/* Pale Blue Underbelly */}
           <path
-            d="M14 11L18 16M34 11L30 16"
-            stroke="#94A3B8"
-            strokeWidth="1.5"
-            strokeLinecap="round"
+            d="M20 31C26 29 33 24 38 23C41 23 44 24 44 25C42 27 37 30 33 31C26 34 19 35 14 34C15 33 18 32 20 31Z"
+            fill="#E0F2FE"
+            opacity="0.85"
           />
 
-          {/* Socratic Round Spectacles */}
-          {/* Left Lens */}
-          <circle
-            cx="19"
-            cy="23"
-            r="6"
-            fill="#0F172A"
-            stroke="#E2E8F0"
-            strokeWidth="1.5"
-          />
-          {/* Right Lens */}
-          <circle
-            cx="29"
-            cy="23"
-            r="6"
-            fill="#0F172A"
-            stroke="#E2E8F0"
-            strokeWidth="1.5"
-          />
-          {/* Spectacle Bridge */}
+          {/* Dorsal Fin */}
           <path
-            d="M25 23H23"
-            stroke="#E2E8F0"
-            strokeWidth="1.5"
-            strokeLinecap="round"
+            d="M26 23C27 16 30 13 34 12C33 17 31 21 29 23Z"
+            fill="#0369A1"
+            stroke="#38BDF8"
+            strokeWidth="1"
+            strokeLinejoin="round"
           />
 
-          {/* Left Eye */}
+          {/* Pectoral Side Fin (Flapping) */}
+          <motion.path
+            animate={
+              idleAction === 'swim' || isThinking
+                ? { rotate: [0, 15, 0], originX: '30px', originY: '27px' }
+                : { rotate: 0 }
+            }
+            transition={{ duration: 0.6, repeat: Infinity }}
+            d="M30 27C33 31 37 34 40 35C38 33 35 30 33 27Z"
+            fill="#0284C7"
+            stroke="#38BDF8"
+            strokeWidth="1"
+          />
+
+          {/* Tail Fluke (Animated Wag) */}
+          <motion.path
+            animate={
+              idleAction === 'swim' || isThinking
+                ? { rotate: [-8, 8, -8], originX: '10px', originY: '30px' }
+                : { rotate: 0 }
+            }
+            transition={{ duration: 0.5, repeat: Infinity }}
+            d="M9 28C6 24 3 23 2 25C4 27 6 28 7 29C6 31 3 32 2 34C4 34 6 32 9 29Z"
+            fill="#0369A1"
+            stroke="#38BDF8"
+            strokeWidth="1"
+          />
+
+          {/* Dolphin Eye / Monocle */}
           {isWinking ? (
             <path
-              d="M16 23C17.5 25 20.5 25 22 23"
+              d="M37 21C38.5 22.5 40.5 22.5 41.5 21"
               stroke="#FFFFFF"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
               strokeLinecap="round"
             />
           ) : isBlinking ? (
             <line
-              x1="16"
-              y1="23"
-              x2="22"
-              y2="23"
+              x1="37"
+              y1="21"
+              x2="41"
+              y2="21"
               stroke="#FFFFFF"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
               strokeLinecap="round"
             />
           ) : (
             <>
-              <circle cx="19" cy="23" r="2.8" fill="#FFFFFF" />
-              <circle cx="20" cy="22" r="1" fill="#0F172A" />
+              {/* Eye Pupil */}
+              <circle cx="39" cy="21" r="2.2" fill="#FFFFFF" />
+              <circle cx="39.5" cy="20.5" r="1.1" fill="#0F172A" />
+              <circle cx="40" cy="20.2" r="0.4" fill="#FFFFFF" />
             </>
           )}
 
-          {/* Right Eye */}
-          {isBlinking ? (
-            <line
-              x1="26"
-              y1="23"
-              x2="32"
-              y2="23"
-              stroke="#FFFFFF"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          ) : (
-            <>
-              <circle cx="29" cy="23" r="2.8" fill="#FFFFFF" />
-              <circle cx="30" cy="22" r="1" fill="#0F172A" />
-            </>
-          )}
+          {/* Golden Socratic Monocle & Rim */}
+          <circle cx="39" cy="21" r="3.6" stroke="#F59E0B" strokeWidth="1" fill="none" />
+          <path d="M37 23.5L34 27" stroke="#F59E0B" strokeWidth="0.8" strokeDasharray="1 1" />
 
-          {/* Dialectic Beak / Quill Pen Tip */}
-          <path
-            d="M24 26L22 30H26L24 26Z"
-            fill="#CBD5E1"
-            stroke="#94A3B8"
-            strokeWidth="0.8"
-          />
+          {/* Oxford Graduation Mortarboard Cap */}
+          <g transform="translate(30, 8) rotate(-6)">
+            {/* Cap Skull Base */}
+            <path d="M4 6C4 4.5 7 3.5 10 3.5C13 3.5 16 4.5 16 6V7.5C16 9 13 10 10 10C7 10 4 9 4 7.5V6Z" fill="#0F172A" />
+            {/* Diamond Board */}
+            <polygon points="10,1 19,4 10,7 1,4" fill="#1E293B" stroke="#F59E0B" strokeWidth="0.8" />
+            {/* Golden Button & Tassel */}
+            <circle cx="10" cy="4" r="1" fill="#F59E0B" />
+            <path d="M10 4C12 5.5 14 7 15 9.5" stroke="#F59E0B" strokeWidth="0.9" strokeLinecap="round" />
+            <rect x="14.5" y="9.5" width="1.5" height="2" rx="0.5" fill="#F59E0B" />
+          </g>
 
-          {/* Thoughtful Smile Arc */}
+          {/* Friendly Snout Smile */}
           <path
-            d="M21 33C22.5 34.5 25.5 34.5 27 33"
-            stroke="#64748B"
-            strokeWidth="1.2"
+            d="M42 24C43.5 25 45 25 45.5 24"
+            stroke="#0F172A"
+            strokeWidth="0.9"
             strokeLinecap="round"
           />
 
-          {/* Subtle Oxford Green or Blue Academic Accent Crest */}
-          <circle cx="24" cy="37.5" r="1.5" fill="#1B382B" stroke="#475569" strokeWidth="0.5" />
+          {/* Little Blowhole Water Sparkle */}
+          <circle cx="35" cy="18" r="0.8" fill="#38BDF8" />
+
+          <defs>
+            <linearGradient id="mintiDolphinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0284C7" />
+              <stop offset="60%" stopColor="#0EA5E9" />
+              <stop offset="100%" stopColor="#0284C7" />
+            </linearGradient>
+          </defs>
         </svg>
 
-        {/* Subtle thinking/curious indicator */}
+        {/* Dynamic Thinking / Dolphin status badge */}
         <div
           id="minti-spark-indicator"
           className={`absolute top-0.5 right-0.5 p-0.5 rounded-full shadow-xs border ${
             isThinking
               ? 'bg-[#0284C7] text-[#FFFFFF] border-[#38BDF8] animate-pulse'
-              : 'bg-[#1E293B] text-[#94A3B8] border-[#334155]'
+              : 'bg-[#1E293B] text-[#38BDF8] border-[#334155]'
           }`}
-          title={isThinking ? 'Minti is analyzing...' : 'Minti Socratic Interlocutor'}
+          title={isThinking ? 'Minti is swimming through dialectic chains...' : 'Minti the Socratic Dolphin'}
         >
           {isThinking ? (
             <Zap className="w-2 h-2 text-[#FFFFFF]" />
           ) : (
-            <Lightbulb className="w-2 h-2" />
+            <Waves className="w-2 h-2 text-[#38BDF8]" />
           )}
         </div>
 
-        {/* Subtle click feedback */}
+        {/* Click splash animation */}
         {clickSparkle && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1.2 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 flex items-center justify-center bg-[#0284C7]/20 pointer-events-none"
+            className="absolute inset-0 flex items-center justify-center bg-[#0284C7]/25 pointer-events-none"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#FFFFFF] animate-spin" />
+            <Sparkles className="w-4 h-4 text-[#FDE047] animate-spin" />
           </motion.div>
         )}
       </motion.div>

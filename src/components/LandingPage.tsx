@@ -29,11 +29,13 @@ import {
   Feather,
   Scroll,
   Check,
+  Waves,
+  Star,
+  CheckCheck,
 } from 'lucide-react';
 import hero3dImg from '../assets/images/copilot_3d_hero_1787498775429.jpg';
-import mascot3dImg from '../assets/images/minti_3d_mascot_1787498759721.jpg';
 import { MintiAvatar } from './MintiAvatar';
-import { PersonaMode } from '../types';
+import { PersonaMode, FeedbackItem } from '../types';
 
 interface LandingPageProps {
   onStartWriting: () => void;
@@ -41,6 +43,8 @@ interface LandingPageProps {
   onContinueAsGuest: () => void;
   onOpenFeedback: () => void;
   onSignOutToGuest?: () => void;
+  onTriggerOceanicDive?: () => void;
+  onSubmitQuickFeedback?: (feedback: Omit<FeedbackItem, 'id' | 'createdAt'>) => void;
   isLoggedIn: boolean;
   userName: string;
 }
@@ -58,16 +62,16 @@ const PRESET_QUERIES = [
     a: 'MINTI operates under four principles of trust: the human owns the idea, AI shows its reasoning role, evidence stays quarantined, and you stay accountable. It acts as an interrogative sounding board rather than an unverified authority.',
   },
   {
+    q: 'Why a Dolphin as the Socratic Mascot?',
+    a: 'Dolphins possess remarkable social intelligence, self-awareness, and navigate deep waters using acoustic feedback — the aquatic analog of Socratic dialectic questioning!',
+  },
+  {
     q: 'How does the Socratic Ladder help with logical gaps?',
     a: 'When you encounter writer’s block or an unhedged claim, the 4-Stage Socratic Ladder activates: Stage 1 Clarification → Stage 2 Concrete Counter-options → Stage 3 Structural Dialectic Explanation → Stage 4 Collaborative Bridge based strictly on your premises.',
   },
   {
     q: 'Can I export an academic transparency disclosure?',
     a: 'Yes. MINTI logs every Socratic inquiry, grammar refinement, and counter-argument challenge in a chronological Contribution Log formatted for journal authorship declarations.',
-  },
-  {
-    q: 'What is Guest Mode vs. Cloud Sync?',
-    a: 'Guest Mode stores all drafts and thinking logs strictly in your local browser sandbox with zero cloud transmission. Cloud Sign In syncs your drafts, XP, and streak via secure Firestore.',
   },
 ];
 
@@ -77,6 +81,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onContinueAsGuest,
   onOpenFeedback,
   onSignOutToGuest,
+  onTriggerOceanicDive,
+  onSubmitQuickFeedback,
   isLoggedIn,
   userName,
 }) => {
@@ -85,12 +91,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     {
       id: 'msg-1',
       sender: 'minti',
-      text: 'Greetings. I am MINTI, your Socratic research and critical-thinking companion. Ask me anything about dialectic inquiry, researcher control, or test an inquiry prompt below.',
+      text: 'Greetings. I am MINTI, your Socratic research and critical-thinking dolphin companion. Ask me anything about dialectic inquiry, researcher control, or test an inquiry prompt below.',
       timestamp: 'Just now',
     },
   ]);
   const [userQuery, setUserQuery] = useState('');
   const [isMintiReplying, setIsMintiReplying] = useState(false);
+
+  // Quick Inline Feedback State
+  const [quickRating, setQuickRating] = useState(5);
+  const [quickCategory, setQuickCategory] = useState<'curriculum' | 'bug' | 'feature' | 'persona'>('curriculum');
+  const [quickMessage, setQuickMessage] = useState('');
+  const [quickFeedbackSubmitted, setQuickFeedbackSubmitted] = useState(false);
 
   const personas: Array<{
     mode: PersonaMode;
@@ -101,28 +113,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   }> = [
     {
       mode: 'curious',
-      title: 'Curious Scholar',
+      title: 'Curious Scholar Dolphin',
       description: 'Asks clarifying Socratic questions to unpack vague concepts and empirical assumptions.',
-      quote: '"What leads you to this thesis? Let us examine the underlying premise."',
+      quote: '"What leads you to this thesis? Let us examine the underlying premise swimming beneath."',
       icon: Compass,
     },
     {
       mode: 'detective',
-      title: 'Dialectic Detective',
+      title: 'Dialectic Detective Dolphin',
       description: 'Pinpoints unsupported claims, unhedged assertions, and leap-of-logic fallacies.',
       quote: '"Premise A does not necessitate Conclusion B yet. What is the missing bridge?"',
       icon: Search,
     },
     {
       mode: 'hype',
-      title: 'Academic Ally',
+      title: 'Academic Ally Dolphin',
       description: 'Celebrates your intellectual breakthroughs and airtight counter-arguments.',
-      quote: '"A lucid distinction between causality and correlation. Well defended."',
+      quote: '"A lucid distinction between causality and correlation. Well defended, scholar!"',
       icon: Sparkles,
     },
     {
       mode: 'rescue',
-      title: 'Rescue Scaffolding',
+      title: 'Rescue Scaffolding Dolphin',
       description: 'Steps in with structured 4-stage help whenever you encounter friction or frustration.',
       quote: '"Let us proceed deliberately. Here are three distinct angles to evaluate."',
       icon: LifeBuoy,
@@ -154,7 +166,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         ? matched.a
         : `In MINTI, I inspect your essay's logical chain: Claim → Reason → Evidence → Boundary Condition. If something is unbacked, I guide you with dialectic prompts so your draft is authentically yours.`;
 
-      if (queryText.toLowerCase().includes('journal') || queryText.toLowerCase().includes('research')) {
+      if (queryText.toLowerCase().includes('dolphin') || queryText.toLowerCase().includes('mascot')) {
+        reply = `Dolphins are celebrated for dialectic resonance, curiosity, and high intelligence! Click the 'Ocean Dive' button to dive into deep waters with me!`;
+      } else if (queryText.toLowerCase().includes('journal') || queryText.toLowerCase().includes('research')) {
         reply = `Academic journals require disclosure of AI contributions. MINTI generates a verified Contribution Log detailing every accepted polish and defended premise.`;
       } else if (queryText.toLowerCase().includes('guest') || queryText.toLowerCase().includes('privacy')) {
         reply = `Guest mode is 100% private and stores everything in your local browser storage. No account is required to start writing immediately.`;
@@ -172,6 +186,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }, 600);
   };
 
+  const handleSendQuickFeedback = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickMessage.trim()) return;
+
+    if (onSubmitQuickFeedback) {
+      onSubmitQuickFeedback({
+        rating: quickRating,
+        type: quickCategory,
+        message: quickMessage.trim(),
+      });
+    }
+
+    setQuickFeedbackSubmitted(true);
+    setTimeout(() => {
+      setQuickMessage('');
+      setQuickFeedbackSubmitted(false);
+    }, 3500);
+  };
+
   return (
     <div
       id="landing-page-root"
@@ -181,7 +214,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <nav className="w-full bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E2E8F0] px-4 sm:px-6 py-3.5 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <MintiAvatar mode="curious" size="sm" />
+            <MintiAvatar
+              mode="curious"
+              size="sm"
+              onDolphinJump={onTriggerOceanicDive}
+            />
             <div>
               <span className="text-scale-base font-serif-display font-bold tracking-tight text-[#0F172A] flex items-center gap-2">
                 MINTI
@@ -193,7 +230,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Feedback Button */}
+            {/* Ocean Dive Easter Egg Button */}
+            {onTriggerOceanicDive && (
+              <button
+                id="nav-ocean-dive-btn"
+                onClick={onTriggerOceanicDive}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284C7]/10 hover:bg-[#0284C7]/20 border border-[#38BDF8]/40 text-[#0284C7] text-scale-xs font-mono font-semibold transition-colors shadow-vintage-xs cursor-pointer"
+                title="Dive into deep waters with Minti the Dolphin!"
+              >
+                <Waves className="w-3.5 h-3.5 text-[#0284C7] animate-pulse" />
+                <span className="hidden sm:inline">Ocean Dive</span>
+              </button>
+            )}
+
+            {/* Direct Feedback Button */}
             <button
               id="landing-nav-feedback-btn"
               onClick={onOpenFeedback}
@@ -267,7 +317,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h1>
 
             <p className="text-scale-base text-[#475569] font-serif-body leading-relaxed max-w-xl">
-              Generic AI tools replace human synthesis and invent citations. <strong className="font-serif-display text-[#0F172A]">MINTI</strong> questions your assumptions, isolates logical leaps, and provides structured Socratic scaffolding under strict academic integrity boundaries.
+              Generic AI tools replace human synthesis and invent citations. <strong className="font-serif-display text-[#0F172A]">MINTI</strong>, your scholarly dolphin companion, questions your assumptions, isolates logical leaps, and provides structured Socratic scaffolding under strict academic integrity boundaries.
             </p>
 
             {/* CTAs */}
@@ -289,6 +339,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span>Sign in with Google</span>
                 <ArrowRight className="w-3.5 h-3.5 text-[#64748B]" />
               </button>
+
+              {onTriggerOceanicDive && (
+                <button
+                  id="hero-ocean-dive-btn"
+                  onClick={onTriggerOceanicDive}
+                  className="px-4 py-2.5 rounded-xl bg-[#0284C7]/10 hover:bg-[#0284C7]/20 border border-[#38BDF8]/40 text-[#0284C7] font-semibold text-scale-xs shadow-vintage-xs transition-colors flex items-center gap-1.5 cursor-pointer font-mono"
+                >
+                  <Waves className="w-4 h-4 text-[#0284C7]" />
+                  <span>🐬 Ocean Dive</span>
+                </button>
+              )}
             </div>
 
             {/* Trust Badges */}
@@ -303,7 +364,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <div className="flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-[#0F172A]" />
-                <span>Audit &amp; Disclosure Export</span>
+                <span>Contribution Log Disclosure</span>
               </div>
             </div>
           </div>
@@ -320,7 +381,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="absolute bottom-0 inset-x-0 p-4 bg-gradient-to-t from-[#0F172A] via-[#0F172A]/70 to-transparent text-[#FFFFFF]">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-[#38BDF8] animate-pulse" />
-                  <span className="text-scale-xs font-serif-display font-semibold text-[#FFFFFF]">MINTI Dialectic Engine Active</span>
+                  <span className="text-scale-xs font-serif-display font-semibold text-[#FFFFFF]">
+                    MINTI Socratic Dolphin Companion Active
+                  </span>
                 </div>
                 <p className="text-scale-3xs text-[#CBD5E1] mt-0.5 font-mono">
                   Premise Diagnosis &bull; 4-Stage Help Ladder &bull; Contribution Log
@@ -421,7 +484,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="flex items-center gap-2.5">
                 <MintiAvatar mode="curious" size="sm" />
                 <div>
-                  <div className="text-scale-xs font-serif-display font-bold">MINTI Companion</div>
+                  <div className="text-scale-xs font-serif-display font-bold">MINTI Dolphin Companion</div>
                   <div className="text-scale-3xs text-[#94A3B8] font-mono">Ready for inquiry</div>
                 </div>
               </div>
@@ -446,7 +509,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         : 'bg-[#E2E8F0] text-[#0F172A]'
                     }`}
                   >
-                    {msg.sender === 'user' ? <User className="w-3.5 h-3.5" /> : '💡'}
+                    {msg.sender === 'user' ? <User className="w-3.5 h-3.5" /> : '🐬'}
                   </div>
                   <div
                     className={`p-3 rounded-xl max-w-md text-scale-xs leading-relaxed font-serif-body shadow-vintage-xs ${
@@ -518,7 +581,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Adaptive Socratic Personas
             </h2>
             <p className="text-scale-xs text-[#64748B]">
-              MINTI shifts personas dynamically based on your reasoning gaps, writer friction, and logical consistency.
+              MINTI shifts dolphin personas dynamically based on your reasoning gaps, writer friction, and logical consistency.
             </p>
           </div>
 
@@ -562,17 +625,146 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* Direct, Simple Scholar Feedback Section on Landing Page */}
+      <section className="py-16 px-6 bg-[#FFFFFF] border-b border-[#E2E8F0]">
+        <div className="max-w-2xl mx-auto space-y-6">
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] text-scale-3xs font-mono font-semibold">
+              <MessageSquare className="w-3.5 h-3.5 text-[#5B1324]" />
+              <span>Scholar Feedback &amp; Ideas</span>
+            </div>
+            <h2 className="text-scale-2xl font-serif-display font-bold text-[#0F172A]">
+              Share Your Thoughts with MINTI
+            </h2>
+            <p className="text-scale-xs text-[#64748B] leading-relaxed">
+              We refine our Socratic reasoning engine based directly on researcher and student insights.
+            </p>
+          </div>
+
+          {/* Quick Feedback Form Card */}
+          <div className="p-6 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] shadow-vintage-sm space-y-4">
+            {quickFeedbackSubmitted ? (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="p-6 text-center space-y-3 bg-[#FFFFFF] rounded-xl border border-[#CBD5E1]"
+              >
+                <div className="w-10 h-10 rounded-full bg-[#1B382B]/10 text-[#1B382B] mx-auto flex items-center justify-center">
+                  <CheckCheck className="w-5 h-5" />
+                </div>
+                <div className="font-serif-display font-bold text-scale-base text-[#0F172A]">
+                  Thank You for Your Scholar Feedback!
+                </div>
+                <p className="text-scale-xs text-[#475569] font-serif-body">
+                  Your reflection has been recorded into the MINTI archive.
+                </p>
+              </motion.div>
+            ) : (
+              <form onSubmit={handleSendQuickFeedback} className="space-y-4">
+                {/* 1-Click Star Rating */}
+                <div className="flex items-center justify-between">
+                  <span className="text-scale-xs font-serif-display font-semibold text-[#0F172A]">
+                    Overall Experience:
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setQuickRating(star)}
+                        className="p-1 text-[#CBD5E1] hover:text-[#C5A059] transition-colors cursor-pointer"
+                      >
+                        <Star
+                          className={`w-5 h-5 ${
+                            star <= quickRating
+                              ? 'text-[#C5A059] fill-[#C5A059]'
+                              : 'text-[#CBD5E1]'
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Quick Topic Chips */}
+                <div className="space-y-1.5">
+                  <span className="text-scale-2xs font-mono uppercase text-[#64748B] font-semibold">
+                    Category:
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'curriculum', label: 'Socratic Logic' },
+                      { id: 'persona', label: 'Dolphin Persona' },
+                      { id: 'feature', label: 'Feature Request' },
+                      { id: 'bug', label: 'Issue / Bug' },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setQuickCategory(cat.id as any)}
+                        className={`px-3 py-1 rounded-lg text-scale-2xs font-mono font-medium transition-colors cursor-pointer border ${
+                          quickCategory === cat.id
+                            ? 'bg-[#0F172A] text-[#FFFFFF] border-[#0F172A] shadow-vintage-xs'
+                            : 'bg-[#FFFFFF] text-[#475569] border-[#E2E8F0] hover:border-[#CBD5E1]'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Message Input */}
+                <div className="space-y-1.5">
+                  <textarea
+                    rows={3}
+                    value={quickMessage}
+                    onChange={(e) => setQuickMessage(e.target.value)}
+                    placeholder="Tell us what you liked or how we can make Socratic inquiry even sharper..."
+                    className="w-full p-3 rounded-xl bg-[#FFFFFF] border border-[#CBD5E1] text-scale-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F172A] font-serif-body resize-none"
+                  />
+                </div>
+
+                {/* Submit Button */}
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-scale-3xs font-mono text-[#64748B]">
+                    Instant submission &bull; No account required
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={!quickMessage.trim()}
+                    className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold disabled:opacity-50 transition-colors shadow-vintage-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Submit Feedback</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      </section>
+
       {/* Footer */}
       <footer className="py-8 px-6 bg-[#FFFFFF] border-t border-[#E2E8F0] text-center text-scale-xs text-[#64748B] font-serif-body">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <MintiAvatar mode="curious" size="sm" />
+            <MintiAvatar mode="curious" size="sm" onDolphinJump={onTriggerOceanicDive} />
             <span className="font-serif-display font-bold text-[#0F172A]">MINTI</span>
             <span>&bull; Socratic Research &amp; Academic Integrity Companion</span>
           </div>
-          <p className="font-mono text-scale-3xs text-[#94A3B8]">
-            Designed for authentic scholarship &bull; Human-in-the-loop AI
-          </p>
+          <div className="flex items-center gap-4 text-scale-3xs font-mono text-[#94A3B8]">
+            {onTriggerOceanicDive && (
+              <button
+                onClick={onTriggerOceanicDive}
+                className="text-[#0284C7] hover:underline cursor-pointer flex items-center gap-1"
+              >
+                <Waves className="w-3 h-3" />
+                <span>Ocean Dive</span>
+              </button>
+            )}
+            <span>Human-in-the-loop AI</span>
+          </div>
         </div>
       </footer>
     </div>

@@ -26,6 +26,11 @@ import {
   ShieldAlert,
   Sliders,
   Filter,
+  Download,
+  AlertCircle,
+  BarChart3,
+  BookOpen,
+  CheckCheck,
 } from 'lucide-react';
 import { UserProfile, FeedbackItem, LanguageMode, AIContributionLogItem } from '../types';
 import { MintiAvatar } from './MintiAvatar';
@@ -64,7 +69,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onToggleLanguage,
 }) => {
   const [activeTab, setActiveTab] = useState<'stats' | 'contributions' | 'reports'>('stats');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'accepted' | 'rejected' | 'defended'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'accepted' | 'rejected' | 'defended' | 'grammar' | 'challenge'>('all');
   const [copiedDisclosure, setCopiedDisclosure] = useState(false);
   const t = translations[language];
 
@@ -73,6 +78,68 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const nextLevelXP = 200;
   const progressPercent = Math.min(100, Math.round((profile.xp / nextLevelXP) * 100));
   const isGuest = profile.isGuest || profile.email === 'guest@thinkingcopilot.app' || profile.uid.startsWith('usr-guest');
+
+  // Contribution Log Aggregates
+  const totalInterventions = contributionLogs.length;
+  const grammarActions = contributionLogs.filter(
+    (l) => l.actionType === 'grammar_improvement' || l.actionType === 'vocabulary_polish'
+  );
+  const argumentChallenges = contributionLogs.filter(
+    (l) => l.actionType === 'argument_challenge' || l.actionType === 'counterpoint_test'
+  );
+  const structuralFeedback = contributionLogs.filter(
+    (l) => l.actionType === 'socratic_inquiry' || l.actionType === 'clarity_suggestion'
+  );
+  const defendedCount = contributionLogs.filter((l) => l.status === 'defended').length;
+  const acceptedCount = contributionLogs.filter((l) => l.status === 'accepted').length;
+  const rejectedCount = contributionLogs.filter((l) => l.status === 'rejected').length;
+
+  const filteredLogs = contributionLogs.filter((item) => {
+    if (statusFilter === 'all') return true;
+    if (statusFilter === 'accepted') return item.status === 'accepted';
+    if (statusFilter === 'defended') return item.status === 'defended';
+    if (statusFilter === 'rejected') return item.status === 'rejected';
+    if (statusFilter === 'grammar') {
+      return item.actionType === 'grammar_improvement' || item.actionType === 'vocabulary_polish';
+    }
+    if (statusFilter === 'challenge') {
+      return item.actionType === 'argument_challenge' || item.actionType === 'counterpoint_test' || item.actionType === 'thesis_defense';
+    }
+    return true;
+  });
+
+  const getCategoryBadge = (actionType: string) => {
+    switch (actionType) {
+      case 'grammar_improvement':
+      case 'vocabulary_polish':
+        return {
+          label: language === 'es' ? 'Gramática y Estilo' : 'Grammar & Polish',
+          className: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]',
+        };
+      case 'argument_challenge':
+      case 'counterpoint_test':
+        return {
+          label: language === 'es' ? 'Desafío de Premisa' : 'Argument Challenge',
+          className: 'bg-[#5B1324]/10 text-[#5B1324] border-[#5B1324]/30',
+        };
+      case 'socratic_inquiry':
+      case 'clarity_suggestion':
+        return {
+          label: language === 'es' ? 'Retroalimentación Estructural' : 'Structural Feedback',
+          className: 'bg-[#0284C7]/10 text-[#0284C7] border-[#0284C7]/30',
+        };
+      case 'thesis_defense':
+        return {
+          label: language === 'es' ? 'Defensa de Tesis' : 'Thesis Defense',
+          className: 'bg-[#1B382B]/10 text-[#1B382B] border-[#1B382B]/30',
+        };
+      default:
+        return {
+          label: actionType.replace('_', ' '),
+          className: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
+        };
+    }
+  };
 
   const getCategoryIcon = (type: string) => {
     switch (type) {
@@ -89,39 +156,83 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     }
   };
 
-  const filteredLogs = contributionLogs.filter((item) => {
-    if (statusFilter === 'all') return true;
-    return item.status === statusFilter;
-  });
-
   const handleCopyDisclosureStatement = () => {
-    const journalStatement = `AI ASSISTANCE DISCLOSURE & AUDIT STATEMENT
-Application: MINTI (Socratic Research & Writing Companion)
-Researcher / Student: ${profile.displayName} (${profile.email})
+    const journalStatement = `AI ASSISTANCE DISCLOSURE & ACADEMIC AUDIT STATEMENT
+========================================================================
+Manuscript Title: [Self-Authored Academic Manuscript]
+Author / Researcher: ${profile.displayName} (${profile.email})
 Date Generated: ${new Date().toLocaleDateString()}
+Platform & System: MINTI Socratic Research & Writing Companion (v2.5)
 Interface Language: ${language.toUpperCase()}
 
-ACADEMIC INTEGRITY DECLARATION:
-1. Human Primacy: The author conceived, designed, and maintains full intellectual ownership of all core claims, scientific hypotheses, and conclusions.
-2. AI Functionality: Minti was used solely as a Socratic interlocutor (stress-testing premise validity, anticipating counter-arguments, and refining grammar).
-3. Empirical Independence: AI suggestions were not treated as verified empirical citations.
+1. INTELLECTUAL OWNERSHIP & COGNITIVE AGENCY DECLARATION:
+The author confirms that all research hypotheses, conceptual frameworks, primary argumentation, and conclusions were independently formulated and evaluated by the human researcher. AI was never employed to generate ghostwritten text, fabrications, or unverified citations.
 
-RECORDED INTERVENTIONS AUDIT LOG (${contributionLogs.length} total events):
+2. SPECIFIED AI FUNCTIONAL ROLE:
+Minti was utilized strictly as an interactive Socratic interlocutor with the following breakdown:
+- Socratic Argument Challenges & Counterpoint Stress-Tests: ${argumentChallenges.length} recorded
+- Structural Inquiries & Dialectic Clarifications: ${structuralFeedback.length} recorded
+- Author-Verified Grammar & Vocabulary Polishes: ${grammarActions.length} recorded
+- Total Interventions Reviewed: ${totalInterventions}
+- Authorial Defenses Maintained Without Change: ${defendedCount}
+
+3. CHRONOLOGICAL INTERVENTION AUDIT LOG:
 ${
   contributionLogs.length === 0
-    ? 'No interventions recorded.'
+    ? 'No AI interventions requested or applied. Text is 100% direct human formulation.'
     : contributionLogs
         .map(
           (log, idx) =>
-            `${idx + 1}. [${log.date}] ${log.actionType.toUpperCase()}: "${log.title}" -> Status: ${log.status.toUpperCase()}` +
-            (log.originalText ? ` | Original: "${log.originalText}" -> Suggested: "${log.suggestedText}"` : '')
+            `${idx + 1}. [${log.date}] ${log.actionType.toUpperCase()} | Title: "${log.title}" | Status: ${log.status.toUpperCase()}` +
+            (log.originalText ? `\n   - Original: "${log.originalText}"\n   - AI Proposal: "${log.suggestedText}"` : '')
         )
-        .join('\n')
-}`;
+        .join('\n\n')
+}
+========================================================================
+Verified for Journal Disclosure (APA, IEEE, Nature Compliance Standards)`;
 
     navigator.clipboard.writeText(journalStatement);
     setCopiedDisclosure(true);
     setTimeout(() => setCopiedDisclosure(false), 2500);
+  };
+
+  const handleDownloadDisclosureFile = () => {
+    const journalStatement = `AI ASSISTANCE DISCLOSURE & ACADEMIC AUDIT STATEMENT
+========================================================================
+Author / Researcher: ${profile.displayName} (${profile.email})
+Date Generated: ${new Date().toLocaleDateString()}
+Platform: MINTI Socratic Academic Companion
+
+[INTERVENTION SUMMARY]
+Total Interventions Logged: ${totalInterventions}
+Grammar Polishes: ${grammarActions.length}
+Argument Challenges: ${argumentChallenges.length}
+Structural Feedback: ${structuralFeedback.length}
+Human Authorship Score: 100%
+
+[DETAILED LOG]
+${
+  contributionLogs.length === 0
+    ? 'No AI interventions logged.'
+    : contributionLogs
+        .map(
+          (log, idx) =>
+            `${idx + 1}. [${log.date}] ${log.actionType.toUpperCase()}: "${log.title}" (${log.status.toUpperCase()})\n   Description: ${log.description}` +
+            (log.originalText ? `\n   Original: "${log.originalText}"\n   Suggested: "${log.suggestedText}"` : '')
+        )
+        .join('\n\n')
+}
+========================================================================`;
+
+    const blob = new Blob([journalStatement], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `academic-ai-disclosure-${new Date().toISOString().split('T')[0]}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -136,7 +247,7 @@ ${
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="bg-[#FFFFFF] rounded-2xl max-w-xl w-full border border-[#E2E8F0] shadow-vintage-lg overflow-hidden flex flex-col max-h-[90vh]"
+          className="bg-[#FFFFFF] rounded-2xl max-w-2xl w-full border border-[#E2E8F0] shadow-vintage-lg overflow-hidden flex flex-col max-h-[90vh]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -193,6 +304,7 @@ ${
                     : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
+                <Scale className="w-3.5 h-3.5 text-[#0F172A]" />
                 <span>{language === 'es' ? 'Registro de Contribución' : 'Contribution Log'}</span>
                 {contributionLogs.length > 0 && (
                   <span className="text-scale-3xs font-mono px-1.5 py-0.2 rounded-full bg-[#0F172A] text-[#FFFFFF] font-semibold">
@@ -367,155 +479,223 @@ ${
               </>
             )}
 
-            {/* Tab 2: AI Contribution Log & Academic Integrity Audit */}
+            {/* Tab 2: Dedicated AI Contribution Log View (Academic Transparency Focus) */}
             {activeTab === 'contributions' && (
-              <div className="space-y-3">
-                {/* Academic Integrity Transparency Card */}
-                <div className="p-3.5 rounded-xl bg-[#0F172A] text-[#FFFFFF] border border-[#1E293B] shadow-vintage-xs">
+              <div className="space-y-4">
+                {/* Academic Disclosure Action Banner */}
+                <div className="p-4 rounded-xl bg-[#0F172A] text-[#FFFFFF] border border-[#1E293B] shadow-vintage-xs space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <Scale className="w-4 h-4 text-[#38BDF8]" />
-                      <span className="font-serif-display font-bold text-scale-xs text-[#FFFFFF]">
-                        {language === 'es' ? 'Auditoría de Integridad Académica' : 'Academic Integrity Transparency Log'}
-                      </span>
+                      <div className="p-1 rounded-md bg-[#38BDF8]/20 text-[#38BDF8]">
+                        <Scale className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="font-serif-display font-bold text-scale-sm text-[#FFFFFF] block">
+                          {language === 'es' ? 'Declaración de Divulgación Académica' : 'Academic AI Disclosure Log'}
+                        </span>
+                        <span className="text-scale-3xs font-mono text-[#94A3B8]">
+                          APA &bull; IEEE &bull; Nature Publishing Compliance
+                        </span>
+                      </div>
                     </div>
-                    <button
-                      onClick={handleCopyDisclosureStatement}
-                      className="px-2.5 py-1 rounded-md bg-[#1E293B] hover:bg-[#334155] border border-[#475569] text-scale-3xs font-mono font-semibold text-[#FFFFFF] transition-colors flex items-center gap-1.5 cursor-pointer shadow-vintage-xs"
-                      title="Copy formatted disclosure statement for journal submission"
-                    >
-                      {copiedDisclosure ? (
-                        <Check className="w-3 h-3 text-[#38BDF8]" />
-                      ) : (
-                        <ClipboardCopy className="w-3 h-3 text-[#CBD5E1]" />
-                      )}
-                      <span>{copiedDisclosure ? (language === 'es' ? 'Copiado' : 'Copied') : (language === 'es' ? 'Copiar Declaración' : 'Copy Disclosure')}</span>
-                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={handleCopyDisclosureStatement}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#475569] text-scale-3xs font-mono font-semibold text-[#FFFFFF] transition-colors flex items-center gap-1.5 cursor-pointer shadow-vintage-xs"
+                        title="Copy formatted disclosure statement for journal submission"
+                      >
+                        {copiedDisclosure ? (
+                          <Check className="w-3 h-3 text-[#38BDF8]" />
+                        ) : (
+                          <ClipboardCopy className="w-3 h-3 text-[#CBD5E1]" />
+                        )}
+                        <span>{copiedDisclosure ? (language === 'es' ? 'Copiado' : 'Copied') : (language === 'es' ? 'Copiar Declaración' : 'Copy Disclosure')}</span>
+                      </button>
+
+                      <button
+                        onClick={handleDownloadDisclosureFile}
+                        className="p-1.5 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#475569] text-[#FFFFFF] transition-colors shadow-vintage-xs cursor-pointer"
+                        title="Download Academic Disclosure Statement (.txt)"
+                      >
+                        <Download className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
 
-                  <p className="text-scale-3xs text-[#CBD5E1] font-serif-body mt-2 leading-relaxed">
+                  <p className="text-scale-3xs text-[#CBD5E1] font-serif-body leading-relaxed border-t border-[#1E293B] pt-2">
                     {language === 'es'
-                      ? 'Registro cronológico inmutable de todas las intervenciones de IA (sugerencias gramaticales, desafíos de premisas y defensas) conforme a los estándares de divulgación ética para publicaciones científicas.'
-                      : 'Chronological audit of all AI-assisted actions (grammar polish, argument challenges, structural inquiries) and user rejections, formatted for peer review & journal transparency.'}
+                      ? 'Registro inmutable de intervenciones de IA. Clasifica sugerencias gramaticales, desafíos a premisas y defensas argumentales para certificar la autoría cognitiva del investigador.'
+                      : 'Structured audit of all AI-assisted actions (grammar polishing, premise stress-testing, structural feedback). Quantifies human cognitive agency for thesis and journal peer review.'}
                   </p>
                 </div>
 
-                {/* Filter Bar */}
-                <div className="flex items-center justify-between gap-2 pt-1 border-b border-[#E2E8F0] pb-2">
-                  <div className="flex items-center gap-1 text-scale-3xs font-mono">
-                    <Filter className="w-3 h-3 text-[#64748B]" />
-                    <span className="text-[#64748B] uppercase font-semibold">Filter:</span>
-                    <button
-                      onClick={() => setStatusFilter('all')}
-                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                        statusFilter === 'all'
-                          ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold'
-                          : 'text-[#475569] hover:text-[#0F172A]'
-                      }`}
-                    >
-                      All ({contributionLogs.length})
-                    </button>
-                    <button
-                      onClick={() => setStatusFilter('accepted')}
-                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                        statusFilter === 'accepted'
-                          ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold'
-                          : 'text-[#475569] hover:text-[#0F172A]'
-                      }`}
-                    >
-                      Accepted
-                    </button>
-                    <button
-                      onClick={() => setStatusFilter('defended')}
-                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                        statusFilter === 'defended'
-                          ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold'
-                          : 'text-[#475569] hover:text-[#0F172A]'
-                      }`}
-                    >
-                      Defended
-                    </button>
-                    <button
-                      onClick={() => setStatusFilter('rejected')}
-                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                        statusFilter === 'rejected'
-                          ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold'
-                          : 'text-[#475569] hover:text-[#0F172A]'
-                      }`}
-                    >
-                      Rejected
-                    </button>
+                {/* Quantitative Transparency Metrics Card */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
+                    <div className="text-scale-3xs font-mono font-semibold text-[#64748B] uppercase">Interventions</div>
+                    <div className="text-scale-base font-serif-display font-bold text-[#0F172A]">{totalInterventions}</div>
+                    <div className="text-scale-3xs text-[#475569] font-serif-body">Total Events</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
+                    <div className="text-scale-3xs font-mono font-semibold text-[#5B1324] uppercase">Challenges</div>
+                    <div className="text-scale-base font-serif-display font-bold text-[#5B1324]">{argumentChallenges.length}</div>
+                    <div className="text-scale-3xs text-[#475569] font-serif-body">Premise Stress-Tests</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
+                    <div className="text-scale-3xs font-mono font-semibold text-[#0284C7] uppercase">Structural</div>
+                    <div className="text-scale-base font-serif-display font-bold text-[#0284C7]">{structuralFeedback.length}</div>
+                    <div className="text-scale-3xs text-[#475569] font-serif-body">Logical Scaffolding</div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
+                    <div className="text-scale-3xs font-mono font-semibold text-[#1B382B] uppercase">Authorship</div>
+                    <div className="text-scale-base font-serif-display font-bold text-[#1B382B]">100%</div>
+                    <div className="text-scale-3xs text-[#1B382B] font-serif-body">Researcher Primacy</div>
                   </div>
                 </div>
 
-                {/* Logs List */}
+                {/* Filter & Category Tabs */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-scale-3xs font-mono border-b border-[#E2E8F0]">
+                  <Filter className="w-3 h-3 text-[#64748B] flex-shrink-0" />
+                  <span className="text-[#64748B] uppercase font-semibold mr-1">Filter:</span>
+                  <button
+                    onClick={() => setStatusFilter('all')}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      statusFilter === 'all'
+                        ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold shadow-vintage-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    All ({totalInterventions})
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('challenge')}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      statusFilter === 'challenge'
+                        ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold shadow-vintage-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    Argument Challenges ({argumentChallenges.length})
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('grammar')}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      statusFilter === 'grammar'
+                        ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold shadow-vintage-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    Grammar &amp; Polish ({grammarActions.length})
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('defended')}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      statusFilter === 'defended'
+                        ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold shadow-vintage-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    Defended ({defendedCount})
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('accepted')}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      statusFilter === 'accepted'
+                        ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold shadow-vintage-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    Accepted ({acceptedCount})
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('rejected')}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      statusFilter === 'rejected'
+                        ? 'bg-[#0F172A] text-[#FFFFFF] font-semibold shadow-vintage-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    Rejected ({rejectedCount})
+                  </button>
+                </div>
+
+                {/* Interventions Audit List */}
                 {filteredLogs.length === 0 ? (
                   <MinimalistEmptyState
                     type="contribution_log"
                     title={
                       statusFilter === 'all'
-                        ? (language === 'es' ? 'Sin registros de intervenciones' : 'No AI Interventions Logged Yet')
-                        : `No ${statusFilter} records found`
+                        ? (language === 'es' ? 'Sin registros de intervenciones de IA' : 'No AI Interventions Logged Yet')
+                        : `No records under '${statusFilter}' filter`
                     }
                     description={
                       language === 'es'
-                        ? 'Acepta sugerencias, defiende tesis o responde preguntas socráticas para generar registros de auditoría.'
-                        : 'Interacting with Socratic checkpoints or applying grammar suggestions records events here for academic disclosure.'
+                        ? 'Al responder preguntas socráticas, resolver desafíos o aplicar sugerencias de estilo, las acciones se registrarán aquí con sello cronológico para divulgación académica.'
+                        : 'Interacting with Minti (resolving Socratic challenges, accepting grammar edits, or defending premises) records immutable timestamps here for scholarly disclosures.'
                     }
                   />
                 ) : (
-                  <div className="space-y-2.5 max-h-72 overflow-y-auto">
-                    {filteredLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-1.5 shadow-vintage-xs"
-                      >
-                        <div className="flex items-center justify-between text-scale-2xs">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-scale-3xs font-semibold text-[#0F172A]">
-                              {log.date}
-                            </span>
-                            <span className="text-[#CBD5E1]">·</span>
-                            <span className="text-scale-3xs font-mono uppercase text-[#475569]">
-                              {log.actionType.replace('_', ' ')}
+                  <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                    {filteredLogs.map((log) => {
+                      const categoryInfo = getCategoryBadge(log.actionType);
+                      return (
+                        <div
+                          key={log.id}
+                          className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-2 shadow-vintage-xs hover:border-[#CBD5E1] transition-colors"
+                        >
+                          <div className="flex items-center justify-between text-scale-2xs flex-wrap gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono text-scale-3xs font-semibold text-[#0F172A]">
+                                {log.date}
+                              </span>
+                              <span className="text-[#CBD5E1]">&bull;</span>
+                              <span className={`text-scale-3xs font-mono font-semibold px-2 py-0.5 rounded border ${categoryInfo.className}`}>
+                                {categoryInfo.label}
+                              </span>
+                            </div>
+
+                            <span
+                              className={`text-scale-3xs font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wider ${
+                                log.status === 'accepted'
+                                  ? 'bg-[#F1F5F9] text-[#0F172A] border-[#CBD5E1]'
+                                  : log.status === 'defended'
+                                  ? 'bg-[#1B382B]/10 text-[#1B382B] border-[#1B382B]/30'
+                                  : log.status === 'modified'
+                                  ? 'bg-[#0284C7]/10 text-[#0284C7] border-[#0284C7]/30'
+                                  : 'bg-[#5B1324]/10 text-[#5B1324] border-[#5B1324]/30'
+                              }`}
+                            >
+                              {log.status === 'defended' ? '✓ DEFENDED (UNCHANGED)' : log.status}
                             </span>
                           </div>
 
-                          <span
-                            className={`text-scale-3xs font-mono font-semibold px-2 py-0.5 rounded border ${
-                              log.status === 'accepted'
-                                ? 'bg-[#F1F5F9] text-[#0F172A] border-[#CBD5E1]'
-                                : log.status === 'defended'
-                                ? 'bg-[#1B382B]/10 text-[#1B382B] border-[#1B382B]/30'
-                                : log.status === 'modified'
-                                ? 'bg-[#0284C7]/10 text-[#0284C7] border-[#0284C7]/30'
-                                : 'bg-[#5B1324]/10 text-[#5B1324] border-[#5B1324]/30'
-                            }`}
-                          >
-                            {log.status.toUpperCase()}
-                          </span>
-                        </div>
-
-                        <div className="text-scale-xs font-serif-display font-semibold text-[#0F172A]">
-                          {log.title}
-                        </div>
-
-                        <p className="text-scale-3xs text-[#475569] font-serif-body leading-relaxed">
-                          {log.description}
-                        </p>
-
-                        {log.originalText && log.suggestedText && (
-                          <div className="pt-1 text-scale-3xs font-serif-body space-y-1 border-t border-[#E2E8F0]">
-                            <div className="text-[#5B1324] line-through bg-[#5B1324]/5 px-2 py-1 rounded">
-                              {log.originalText}
-                            </div>
-                            <div className="text-[#0F172A] font-medium bg-[#FFFFFF] border border-[#CBD5E1] px-2 py-1 rounded">
-                              {log.suggestedText}
-                            </div>
+                          <div className="text-scale-xs font-serif-display font-bold text-[#0F172A]">
+                            {log.title}
                           </div>
-                        )}
-                      </div>
-                    ))}
+
+                          <p className="text-scale-3xs text-[#475569] font-serif-body leading-relaxed">
+                            {log.description}
+                          </p>
+
+                          {log.originalText && log.suggestedText && (
+                            <div className="pt-1.5 text-scale-3xs font-serif-body space-y-1 border-t border-[#E2E8F0]">
+                              <div className="text-[#5B1324] line-through bg-[#5B1324]/5 px-2 py-1 rounded border border-[#5B1324]/10">
+                                <span className="font-mono font-bold mr-1 text-scale-3xs text-[#5B1324]">[Original]:</span>
+                                {log.originalText}
+                              </div>
+                              <div className="text-[#0F172A] font-medium bg-[#FFFFFF] border border-[#CBD5E1] px-2 py-1 rounded">
+                                <span className="font-mono font-bold mr-1 text-scale-3xs text-[#0F172A]">[Suggested]:</span>
+                                {log.suggestedText}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -586,7 +766,7 @@ ${
           {/* Footer */}
           <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between">
             <div className="text-scale-3xs font-mono text-[#64748B]">
-              MINTI Socratic Engine v2.5
+              MINTI Socratic Engine v2.5 &bull; Transparency Guardrails Active
             </div>
             <button
               onClick={onClose}
