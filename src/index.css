@@ -18,16 +18,17 @@
     --text-4xl: 2.25rem;     /* 36px - Hero display typography */
     --text-5xl: 3rem;        /* 48px - Grand editorial titles */
 
-    /* Typography Font Stacks: Scholarly & Professional */
+    /* Typography Font Stacks: Scholarly & Professional Corporate-Academic */
     --font-serif-display: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
     --font-serif-body: 'Newsreader', 'EB Garamond', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
 
-    /* Professional Black, Slate Gray & Scholarly Palette */
-    --color-charcoal-dark: #0D0F11;
+    /* Strictly High-Contrast Corporate-Academic Palette (Black, Charcoal, Slate, Muted Gray/Blue) */
+    --color-black: #0A0D12;
+    --color-charcoal-dark: #0F172A;
     --color-charcoal: #181A1E;
-    --color-charcoal-light: #24272E;
+    --color-charcoal-light: #1E293B;
     --color-slate-900: #0F172A;
     --color-slate-800: #1E293B;
     --color-slate-700: #334155;
@@ -39,29 +40,21 @@
     --color-slate-100: #F1F5F9;
     --color-slate-50: #F8FAFC;
 
-    /* Deep Burgundy & Oxford Accents */
-    --color-burgundy: #5B1324;
-    --color-burgundy-dark: #420D1A;
-    --color-burgundy-light: #FDF2F4;
-    --color-burgundy-border: #E8B4C0;
-    --color-oxford: #1B382B;
-    --color-oxford-dark: #11261D;
-    --color-oxford-light: #EBF3EE;
+    /* Muted Blue & Steel Accents */
+    --color-steel-blue: #0284C7;
+    --color-steel-blue-dark: #0369A1;
+    --color-steel-blue-light: #F0F9FF;
+    --color-steel-blue-border: #BAE6FD;
 
-    /* Brass & Warm Accents */
-    --color-brass: #C5A059;
-    --color-brass-dark: #8C6D37;
-    --color-brass-light: #F6EEDC;
-
-    /* Canvas / Paper Backgrounds */
-    --color-canvas: #F8F7F4;
-    --color-canvas-subtle: #F2EFEA;
+    /* Crisp High-Contrast Surfaces */
+    --color-canvas: #F8FAFC;
+    --color-canvas-subtle: #F1F5F9;
     --color-paper: #FFFFFF;
-    --color-ink: #111827;
-    --color-ink-muted: #4B5563;
-    --color-ink-faint: #9CA3AF;
-    --color-border: #E5E7EB;
-    --color-border-subtle: #ECEAE5;
+    --color-ink: #0F172A;
+    --color-ink-muted: #475569;
+    --color-ink-faint: #94A3B8;
+    --color-border: #E2E8F0;
+    --color-border-subtle: #F1F5F9;
   }
 
   body {
@@ -103,7 +96,7 @@
 .text-scale-4xl { font-size: var(--text-4xl); line-height: 1.15; }
 .text-scale-5xl { font-size: var(--text-5xl); line-height: 1.1; }
 
-/* Subtle Shadows */
+/* Subtle High-Contrast Shadows */
 .shadow-vintage-xs {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
@@ -120,7 +113,30 @@
   box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.05);
 }
 
-/* Custom Scrollbar */
+/* Mascot Gentle Swimming Floating Animation */
+@keyframes minti-swim-float {
+  0% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-4px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(1px) rotate(1deg);
+  }
+  75% {
+    transform: translateY(4px) rotate(2.5deg);
+  }
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+}
+
+.animate-minti-swim {
+  animation: minti-swim-float 3.6s ease-in-out infinite;
+}
+
+/* Custom Clean Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -142,7 +158,7 @@
 @media print {
   body {
     background: #FFFFFF !important;
-    color: #111827 !important;
+    color: #0F172A !important;
     font-size: 11pt !important;
   }
 

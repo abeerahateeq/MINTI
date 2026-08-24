@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Brain,
@@ -21,6 +21,14 @@ import {
   Feather,
   FlaskConical,
   GraduationCap,
+  Mic,
+  MicOff,
+  Wand2,
+  Square,
+  Check,
+  Volume2,
+  Layers,
+  Globe,
 } from 'lucide-react';
 import { Draft, LanguageMode, WorkMode } from '../types';
 import { MinimalistEmptyState } from './MinimalistEmptyState';
@@ -59,8 +67,179 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
 }) => {
   const [fontSerif, setFontSerif] = useState(true);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [speechTranscript, setSpeechTranscript] = useState('');
+  const [speechInterim, setSpeechInterim] = useState('');
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const [showDictationBar, setShowDictationBar] = useState(false);
+  const [isStructuringSpeech, setIsStructuringSpeech] = useState(false);
+
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const recognitionRef = useRef<any>(null);
   const t = translations[language];
+
+  // Initialize and manage Web Speech API
+  const toggleListening = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setSpeechError(
+        language === 'es'
+          ? 'El reconocimiento de voz no es compatible con este navegador. Por favor usa Google Chrome o Microsoft Edge.'
+          : 'Web Speech API is not supported in this browser. Please use Chrome or Edge.'
+      );
+      setShowDictationBar(true);
+      return;
+    }
+
+    if (isListening) {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      setSpeechError(null);
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = language === 'es' ? 'es-ES' : 'en-US';
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setShowDictationBar(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        let interim = '';
+        let final = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcriptChunk = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            final += transcriptChunk + ' ';
+          } else {
+            interim += transcriptChunk;
+          }
+        }
+
+        if (final) {
+          setSpeechTranscript((prev) => (prev ? `${prev} ${final.trim()}` : final.trim()));
+        }
+        setSpeechInterim(interim);
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn('Speech recognition event error:', event.error);
+        if (event.error === 'not-allowed') {
+          setSpeechError(
+            language === 'es'
+              ? 'Permiso de micrófono denegado. Permite el acceso al micrófono en la barra del navegador.'
+              : 'Microphone permission denied. Please allow microphone access in browser settings.'
+          );
+        } else if (event.error !== 'no-speech') {
+          setSpeechError(
+            language === 'es'
+              ? `Aviso de dictado: ${event.error}`
+              : `Speech notice: ${event.error}`
+          );
+        }
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch (err: any) {
+      console.error('Error starting speech recognition:', err);
+      setSpeechError(err.message || 'Failed to start speech recognition');
+      setIsListening(false);
+    }
+  };
+
+  // Insert transcribed speech directly into current cursor position
+  const handleInsertRawSpeech = () => {
+    const combined = `${speechTranscript} ${speechInterim}`.trim();
+    if (!combined) return;
+
+    const textarea = textareaRef.current;
+    if (!textarea) {
+      onUpdateDraft({
+        content: draft.content ? `${draft.content}\n\n${combined}` : combined,
+      });
+    } else {
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const current = draft.content || '';
+      const newText =
+        current.substring(0, start) +
+        (start > 0 && !current.endsWith('\n') ? ' ' : '') +
+        combined +
+        current.substring(end);
+
+      onUpdateDraft({ content: newText });
+    }
+
+    setSpeechTranscript('');
+    setSpeechInterim('');
+    setShowDictationBar(false);
+  };
+
+  // Socratic Argument Structuring Engine: Formats spoken discourse into scholarly sections
+  const handleStructureAndInsertSpeech = () => {
+    const combined = `${speechTranscript} ${speechInterim}`.trim();
+    if (!combined) return;
+
+    setIsStructuringSpeech(true);
+    const isSpanish = language === 'es';
+
+    // Parse sentences to construct a robust dialectical structure
+    const sentences = combined.split(/[.!?]+/).map((s) => s.trim()).filter((s) => s.length > 5);
+    const thesisSentence = sentences[0] || combined;
+    const warrantSentences = sentences.slice(1, 3).join('. ') || combined;
+    const qualificationSentence = sentences.slice(3).join('. ');
+
+    const structuredBlock = isSpanish
+      ? `\n\n### Argumento Dictado & Estructurado\n> **[Tesis Central]**: ${thesisSentence}.\n\n**Garantía Dialéctica & Evidencia**: ${warrantSentences}${warrantSentences.endsWith('.') ? '' : '.'}\n\n${
+          qualificationSentence
+            ? `*Calificación / Posible Objeción*: ${qualificationSentence}.\n`
+            : '*Anticipación de Objeción*: Requiere delimitar el alcance causal frente a contraejemplos metodológicos.\n'
+        }`
+      : `\n\n### Dictated & Structured Argument\n> **[Primary Thesis]**: ${thesisSentence}.\n\n**Dialectical Warrant & Mechanism**: ${warrantSentences}${warrantSentences.endsWith('.') ? '' : '.'}\n\n${
+          qualificationSentence
+            ? `*Counter-Qualification*: ${qualificationSentence}.\n`
+            : '*Anticipated Counterpoint*: Requires empirical boundary definition against alternative causal explanations.\n'
+        }`;
+
+    const current = draft.content || '';
+    onUpdateDraft({
+      content: current ? `${current}${structuredBlock}` : structuredBlock.trimStart(),
+    });
+
+    setSpeechTranscript('');
+    setSpeechInterim('');
+    setIsStructuringSpeech(false);
+    setShowDictationBar(false);
+  };
+
+  // Clean up speech recognition on unmount
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
 
   const wordCount = (draft.content || '')
     .trim()
@@ -332,7 +511,139 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
             <span>{language === 'es' ? 'Clarificar' : 'Clarify'}</span>
           </button>
         </div>
+
+        {/* Right: Voice Dictation Action Trigger */}
+        <div className="flex items-center gap-1.5 ml-auto">
+          <button
+            id="voice-dictate-btn"
+            onClick={toggleListening}
+            className={`px-3 py-1 rounded-lg text-scale-3xs font-mono font-semibold transition-all flex items-center gap-1.5 shadow-vintage-xs cursor-pointer ${
+              isListening
+                ? 'bg-[#DC2626] text-[#FFFFFF] animate-pulse ring-2 ring-[#DC2626]/30'
+                : 'bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF]'
+            }`}
+            title="Dictate complex academic arguments using browser speech recognition"
+          >
+            {isListening ? (
+              <>
+                <MicOff className="w-3 h-3 text-[#FFFFFF]" />
+                <span>{language === 'es' ? 'Grabando Voz...' : 'Listening...'}</span>
+              </>
+            ) : (
+              <>
+                <Mic className="w-3 h-3 text-[#38BDF8]" />
+                <span>{language === 'es' ? 'Dictar Argumento' : 'Dictate Argument'}</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
+
+      {/* LIVE VOICE DICTATION & SOCRATIC STRUCTURING BAR */}
+      <AnimatePresence>
+        {showDictationBar && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="px-4 py-3 bg-[#0F172A] text-[#FFFFFF] border-b border-[#1E293B] shadow-vintage-md flex flex-col gap-2.5 z-20"
+          >
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <div className="relative flex items-center justify-center">
+                  <div className={`w-3 h-3 rounded-full ${isListening ? 'bg-[#EF4444] animate-ping' : 'bg-[#94A3B8]'}`} />
+                  <Mic className="w-4 h-4 text-[#FFFFFF] absolute" />
+                </div>
+                <div>
+                  <span className="font-serif-display font-bold text-scale-xs text-[#FFFFFF]">
+                    {language === 'es' ? 'Dictado por Voz Socrático' : 'Socratic Voice Dictation'}
+                  </span>
+                  <span className="ml-2 font-mono text-scale-3xs text-[#38BDF8]">
+                    {language === 'es' ? 'Español (es-ES)' : 'English (en-US)'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2">
+                {isListening && (
+                  <button
+                    onClick={toggleListening}
+                    className="px-2.5 py-1 rounded bg-[#334155] hover:bg-[#475569] text-[#FFFFFF] text-scale-3xs font-mono font-medium flex items-center gap-1 cursor-pointer"
+                  >
+                    <Square className="w-2.5 h-2.5 fill-current" />
+                    <span>{language === 'es' ? 'Pausar' : 'Pause'}</span>
+                  </button>
+                )}
+
+                <button
+                  id="insert-raw-speech-btn"
+                  onClick={handleInsertRawSpeech}
+                  disabled={!speechTranscript.trim() && !speechInterim.trim()}
+                  className="px-3 py-1 rounded bg-[#1E293B] hover:bg-[#334155] text-[#CBD5E1] hover:text-[#FFFFFF] text-scale-3xs font-mono font-semibold border border-[#334155] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {language === 'es' ? 'Insertar Directo' : 'Insert Direct'}
+                </button>
+
+                <button
+                  id="structure-speech-btn"
+                  onClick={handleStructureAndInsertSpeech}
+                  disabled={isStructuringSpeech || (!speechTranscript.trim() && !speechInterim.trim())}
+                  className="px-3 py-1 rounded bg-[#C5A059] hover:bg-[#D4AF37] text-[#0F172A] text-scale-3xs font-mono font-bold flex items-center gap-1 shadow-vintage-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  title="Structure spoken argument into formal academic thesis and warrants"
+                >
+                  <Wand2 className="w-3 h-3 text-[#0F172A]" />
+                  <span>{language === 'es' ? 'Estructurar & Añadir' : 'Structure & Insert'}</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    if (isListening) toggleListening();
+                    setShowDictationBar(false);
+                  }}
+                  className="text-[#94A3B8] hover:text-[#FFFFFF] p-1 text-scale-3xs font-mono cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Error Notice */}
+            {speechError && (
+              <div className="p-2 rounded bg-[#7F1D1D]/80 border border-[#991B1B] text-scale-2xs text-[#FECACA] font-serif-body">
+                {speechError}
+              </div>
+            )}
+
+            {/* Live Audio Visualizer & Real-time Transcript Preview */}
+            <div className="p-2.5 rounded-lg bg-[#020617] border border-[#1E293B] flex flex-col gap-1">
+              <div className="flex items-center justify-between text-scale-3xs font-mono text-[#64748B]">
+                <span className="flex items-center gap-1">
+                  <Volume2 className="w-3 h-3 text-[#38BDF8]" />
+                  <span>{language === 'es' ? 'Transcripción en tiempo real:' : 'Live spoken stream:'}</span>
+                </span>
+                <span>
+                  {(`${speechTranscript} ${speechInterim}`).trim().split(/\s+/).filter(Boolean).length} {language === 'es' ? 'palabras' : 'words'}
+                </span>
+              </div>
+              <p className="font-serif-body text-scale-xs text-[#F1F5F9] leading-relaxed min-h-6 italic">
+                {speechTranscript || speechInterim ? (
+                  <>
+                    <span>{speechTranscript}</span>{' '}
+                    <span className="text-[#38BDF8] not-italic">{speechInterim}</span>
+                  </>
+                ) : (
+                  <span className="text-[#64748B] not-italic">
+                    {language === 'es'
+                      ? 'Habla al micrófono. Puedes decir: "Mi tesis principal es que el cifrado protege la democracia porque..."'
+                      : 'Speak clearly into your microphone. Say: "My core thesis asserts that digital encryption safeguards democratic discourse because..."'}
+                  </span>
+                )}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Textarea Writing Area / Minimalist Empty State */}
       <div className="flex-1 relative flex flex-col p-5 overflow-y-auto">

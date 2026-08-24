@@ -19,6 +19,19 @@ export type QuestionStage = 'clarify' | 'connect' | 'challenge' | 'constructive_
 
 export type HelpStage = 1 | 2 | 3 | 4;
 
+export interface GroundingSource {
+  title: string;
+  uri: string;
+  snippet?: string;
+  sourceDomain?: string;
+}
+
+export type GroundingStatus =
+  | 'empirically_supported'
+  | 'contested_in_literature'
+  | 'unsupported_in_literature'
+  | 'consensus_established';
+
 export interface SocraticCheckpoint {
   id: string;
   status: 'active' | 'resolved' | 'skipped';
@@ -38,6 +51,10 @@ export interface SocraticCheckpoint {
   guided_options?: string[];
   explanation?: string | null;
   collaborative_draft?: string | null;
+  grounding_verified?: boolean;
+  grounding_status?: GroundingStatus;
+  grounding_sources?: GroundingSource[];
+  literature_context?: string;
   history: Array<{
     stage: QuestionStage;
     question: string;
@@ -95,11 +112,27 @@ export interface ResearchGuardrail {
   verified: boolean;
 }
 
+export interface RigorDataPoint {
+  id: string;
+  date: string;
+  timestamp: number;
+  rigorScore: number; // 0 - 100
+  dialecticDepth: number; // 0 - 100
+  claimClarity: number; // 0 - 100
+  counterpointResilience: number; // 0 - 100
+  sessionTitle: string;
+  checkpointsCompleted: number;
+  workMode: WorkMode;
+}
+
 export interface Draft {
   id: string;
   title: string;
   content: string;
   wordCount: number;
+  abstract?: string;
+  keywords?: string[];
+  affiliation?: string;
   createdAt: string;
   updatedAt: string;
   lastAnalysis?: {
@@ -125,6 +158,7 @@ export interface UserProfile {
     amount: number;
     timestamp: string;
   }>;
+  rigorTrajectory?: RigorDataPoint[];
 }
 
 export interface FrustrationSignals {

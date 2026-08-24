@@ -12,8 +12,12 @@ import {
   User,
   GraduationCap,
   Scroll,
+  ShieldCheck,
+  CloudCheck,
+  HardDrive,
+  Lock,
 } from 'lucide-react';
-import { UserProfile } from '../types';
+import { UserProfile, LanguageMode } from '../types';
 
 interface GoogleAuthModalProps {
   isOpen: boolean;
@@ -21,6 +25,7 @@ interface GoogleAuthModalProps {
   currentProfile: UserProfile;
   onSignInWithGoogle: (account: { displayName: string; email: string; avatarUrl?: string }) => void;
   onContinueAsGuest: () => void;
+  language?: LanguageMode;
 }
 
 export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
@@ -29,26 +34,34 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
   currentProfile,
   onSignInWithGoogle,
   onContinueAsGuest,
+  language = 'en',
 }) => {
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [customEmail, setCustomEmail] = useState('');
   const [customName, setCustomName] = useState('');
   const [isSimulating, setIsSimulating] = useState(false);
+  const isSpanish = language === 'es';
 
   if (!isOpen) return null;
 
+  const isCurrentGuest =
+    currentProfile.isGuest ||
+    currentProfile.email === 'guest@thinkingcopilot.app' ||
+    currentProfile.uid.startsWith('usr-guest');
+
   const quickGoogleAccounts = [
     {
-      displayName: 'Academic Scholar',
+      displayName: isSpanish ? 'Investigador Académico' : 'Academic Scholar',
       email: 'scholar.socrates@university.edu',
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
-      institution: 'University Account',
+      institution: isSpanish ? 'Cuenta Universitaria' : 'University Account',
+      role: isSpanish ? 'Afiliación Institucional' : 'Institutional Affiliation',
     },
     {
-      displayName: 'Senior Researcher',
+      displayName: isSpanish ? 'Investigador Principal' : 'Senior Researcher',
       email: 'researcher.dialectic@institution.org',
       avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=faces',
-      institution: 'Research License',
+      institution: isSpanish ? 'Licencia de Investigación' : 'Research License',
+      role: isSpanish ? 'Laboratorio Dialéctico' : 'Dialectic Laboratory',
     },
   ];
 
@@ -62,7 +75,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
       });
       setIsSimulating(false);
       onClose();
-    }, 400);
+    }, 350);
   };
 
   const handleCustomGoogleSubmit = (e: React.FormEvent) => {
@@ -77,7 +90,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
       });
       setIsSimulating(false);
       onClose();
-    }, 400);
+    }, 350);
   };
 
   return (
@@ -92,13 +105,13 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="relative w-full max-w-md bg-[#FFFFFF] rounded-2xl border border-[#E2E8F0] shadow-vintage-lg overflow-hidden"
+          className="relative w-full max-w-lg bg-[#FFFFFF] rounded-2xl border border-[#E2E8F0] shadow-vintage-lg overflow-hidden flex flex-col max-h-[92vh]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           <div className="p-5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#FFFFFF] border border-[#CBD5E1] shadow-vintage-xs flex items-center justify-center">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#FFFFFF] border border-[#CBD5E1] shadow-vintage-xs flex items-center justify-center">
                 <svg className="w-4 h-4" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
@@ -119,94 +132,185 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                 </svg>
               </div>
               <div>
-                <h3 className="text-scale-base font-serif-display font-bold text-[#0F172A]">Sign in with Google</h3>
+                <h3 className="text-scale-base font-serif-display font-bold text-[#0F172A]">
+                  {isSpanish ? 'Autenticación Académica con Google' : 'Google Academic Authentication'}
+                </h3>
                 <p className="text-scale-2xs text-[#64748B] font-serif-body">
-                  Synchronize manuscripts, thinking logs, and audit credentials
+                  {isSpanish
+                    ? 'Sincroniza manuscritos, registros socráticos y credenciales de autoría'
+                    : 'Synchronize manuscripts, thinking logs, and verified audit credentials'}
                 </p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="text-[#94A3B8] hover:text-[#0F172A] p-1 rounded-lg transition-colors cursor-pointer"
+              className="text-[#94A3B8] hover:text-[#0F172A] p-1.5 rounded-lg transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Body */}
-          <div className="p-5 space-y-4 text-scale-xs text-[#0F172A]">
-            {/* Quick Demo Accounts */}
-            <div className="space-y-2">
-              <span className="text-scale-3xs font-mono font-semibold text-[#475569] uppercase tracking-wider">
-                Select Google Profile
-              </span>
+          {/* Current State Comparison Banner: Guest vs Google */}
+          <div className="px-5 py-3 bg-[#F1F5F9] border-b border-[#E2E8F0]">
+            <div className="grid grid-cols-2 gap-2 text-scale-3xs font-mono">
+              {/* Guest State Card */}
+              <div
+                className={`p-2.5 rounded-lg border transition-all ${
+                  isCurrentGuest
+                    ? 'bg-[#FFFFFF] border-[#0F172A] shadow-vintage-xs'
+                    : 'bg-[#F8FAFC] border-[#E2E8F0] opacity-75'
+                }`}
+              >
+                <div className="flex items-center justify-between font-bold mb-1">
+                  <span className="flex items-center gap-1 text-[#475569]">
+                    <HardDrive className="w-3 h-3 text-[#475569]" />
+                    {isSpanish ? 'MODO INVITADO' : 'GUEST MODE'}
+                  </span>
+                  {isCurrentGuest && (
+                    <span className="px-1.5 py-0.2 rounded bg-[#0F172A] text-[#FFFFFF] text-scale-3xs font-semibold">
+                      {isSpanish ? 'ACTIVO' : 'ACTIVE'}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[#64748B] text-scale-3xs font-serif-body leading-tight">
+                  {isSpanish
+                    ? 'Almacenamiento local en navegador. Sin sincronización en la nube.'
+                    : 'Browser-local scratchpad. Session persistence without cloud backup.'}
+                </p>
+              </div>
 
-              <div className="space-y-1.5">
+              {/* Google State Card */}
+              <div
+                className={`p-2.5 rounded-lg border transition-all ${
+                  !isCurrentGuest
+                    ? 'bg-[#FFFFFF] border-[#0F172A] shadow-vintage-xs'
+                    : 'bg-[#F8FAFC] border-[#CBD5E1]'
+                }`}
+              >
+                <div className="flex items-center justify-between font-bold mb-1">
+                  <span className="flex items-center gap-1 text-[#0F172A]">
+                    <ShieldCheck className="w-3 h-3 text-[#0F172A]" />
+                    {isSpanish ? 'CUENTA GOOGLE' : 'GOOGLE ACCOUNT'}
+                  </span>
+                  {!isCurrentGuest && (
+                    <span className="px-1.5 py-0.2 rounded bg-[#1B382B] text-[#FFFFFF] text-scale-3xs font-semibold">
+                      {isSpanish ? 'CONECTADO' : 'SYNCED'}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[#64748B] text-scale-3xs font-serif-body leading-tight">
+                  {isSpanish
+                    ? 'Sincronización segura con Firebase Firestore e historial permanente.'
+                    : 'Cloud Firestore archive, cross-device access & audit credentials.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Body */}
+          <div className="p-5 space-y-4 text-scale-xs text-[#0F172A] overflow-y-auto">
+            {/* Quick Profile Selection */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-scale-3xs font-mono font-semibold text-[#475569] uppercase tracking-wider">
+                  {isSpanish ? 'Seleccionar Perfil Institucional' : 'Select Institutional Profile'}
+                </span>
+                <span className="text-scale-3xs text-[#64748B] font-mono">
+                  {isSpanish ? 'Verificación instantánea' : '1-Click Verification'}
+                </span>
+              </div>
+
+              <div className="space-y-2">
                 {quickGoogleAccounts.map((acc, idx) => (
                   <button
                     key={idx}
                     onClick={() => handleSelectAccount(acc)}
                     disabled={isSimulating}
-                    className="w-full p-2.5 rounded-xl border border-[#CBD5E1] hover:border-[#0F172A] hover:bg-[#F8FAFC] text-left transition-colors flex items-center justify-between group cursor-pointer shadow-vintage-xs"
+                    className="w-full p-3 rounded-xl border border-[#CBD5E1] hover:border-[#0F172A] hover:bg-[#F8FAFC] text-left transition-all flex items-center justify-between group cursor-pointer shadow-vintage-xs bg-[#FFFFFF]"
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-3">
                       <img
                         src={acc.avatar}
                         alt={acc.displayName}
-                        className="w-8 h-8 rounded-full object-cover border border-[#CBD5E1]"
+                        className="w-9 h-9 rounded-full object-cover border border-[#CBD5E1] shadow-xs"
                       />
                       <div>
-                        <div className="font-semibold text-[#0F172A] text-scale-xs flex items-center gap-1.5 font-serif-display">
+                        <div className="font-semibold text-[#0F172A] text-scale-xs flex items-center gap-2 font-serif-display">
                           <span>{acc.displayName}</span>
-                          <span className="text-scale-3xs px-1.5 py-0.2 rounded bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1] font-mono">
+                          <span className="text-scale-3xs px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1] font-mono">
                             {acc.institution}
                           </span>
                         </div>
-                        <div className="text-scale-3xs text-[#64748B] font-mono">{acc.email}</div>
+                        <div className="text-scale-3xs text-[#64748B] font-mono mt-0.5">{acc.email}</div>
                       </div>
                     </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#0F172A] transition-colors" />
+                    <ArrowRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#0F172A] transition-transform group-hover:translate-x-0.5" />
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Divider */}
+            <div className="flex items-center gap-2 pt-1">
               <div className="flex-1 h-px bg-[#E2E8F0]" />
-              <span className="text-scale-3xs font-mono font-semibold uppercase text-[#94A3B8]">or enter academic email</span>
+              <span className="text-scale-3xs font-mono font-semibold uppercase text-[#94A3B8]">
+                {isSpanish ? 'o ingresa tu correo académico' : 'or enter academic email'}
+              </span>
               <div className="flex-1 h-px bg-[#E2E8F0]" />
             </div>
 
-            {/* Custom Google Email Entry */}
+            {/* Custom Google Email Form */}
             <form onSubmit={handleCustomGoogleSubmit} className="space-y-2.5">
-              <input
-                type="text"
-                value={customName}
-                onChange={(e) => setCustomName(e.target.value)}
-                placeholder="Full Name (e.g., Dr. Eleanor Vance)"
-                className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] text-scale-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#0F172A] font-serif-display bg-[#F8FAFC]"
-              />
-              <input
-                type="email"
-                value={customEmail}
-                onChange={(e) => setCustomEmail(e.target.value)}
-                placeholder="google.account@university.edu"
-                className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] text-scale-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#0F172A] font-mono bg-[#F8FAFC]"
-              />
+              <div>
+                <label className="block text-scale-3xs font-mono font-semibold text-[#475569] uppercase tracking-wider mb-1">
+                  {isSpanish ? 'Nombre Completo / Título' : 'Full Name / Academic Title'}
+                </label>
+                <input
+                  type="text"
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  placeholder={isSpanish ? 'Ej. Dra. Elena Vance' : 'e.g., Dr. Eleanor Vance'}
+                  className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] text-scale-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#0F172A] font-serif-display bg-[#F8FAFC]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-scale-3xs font-mono font-semibold text-[#475569] uppercase tracking-wider mb-1">
+                  {isSpanish ? 'Correo Electrónico Institucional de Google' : 'Google Institutional Email'}
+                </label>
+                <input
+                  type="email"
+                  value={customEmail}
+                  onChange={(e) => setCustomEmail(e.target.value)}
+                  placeholder="investigador@universidad.edu"
+                  className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] text-scale-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#0F172A] font-mono bg-[#F8FAFC]"
+                  required
+                />
+              </div>
+
               <button
                 type="submit"
                 disabled={!customEmail.trim() || isSimulating}
-                className="w-full py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold disabled:opacity-50 transition-colors shadow-vintage-xs cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold disabled:opacity-50 transition-colors shadow-vintage-xs flex items-center justify-center gap-2 cursor-pointer"
               >
-                {isSimulating ? 'Connecting Google Account...' : 'Continue with Email'}
+                {isSimulating ? (
+                  <span>{isSpanish ? 'Conectando con Google...' : 'Connecting Google Account...'}</span>
+                ) : (
+                  <>
+                    <span>{isSpanish ? 'Continuar con Correo' : 'Continue with Google Account'}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#CBD5E1]" />
+                  </>
+                )}
               </button>
             </form>
 
-            {/* Privacy note */}
-            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-scale-3xs text-[#64748B] flex items-start gap-2 shadow-vintage-xs">
-              <Shield className="w-3.5 h-3.5 text-[#0F172A] flex-shrink-0 mt-0.5" />
-              <span className="font-serif-body">
-                Your research manuscripts and dialectic logs are strictly protected. Local guest manuscripts remain private within your browser session.
+            {/* Privacy & Academic Trust Note */}
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-scale-3xs text-[#64748B] flex items-start gap-2.5 shadow-vintage-xs">
+              <Shield className="w-4 h-4 text-[#0F172A] flex-shrink-0 mt-0.5" />
+              <span className="font-serif-body leading-relaxed">
+                {isSpanish
+                  ? 'Tus manuscritos e intervenciones dialécticas están protegidos bajo los Principios de Confianza de MINTI. Los borradores de invitados permanecen aislados en la sesión local de tu navegador.'
+                  : 'Your research manuscripts and dialectic logs are strictly protected under MINTI Trust Principles. Local guest manuscripts remain private within your browser sandbox.'}
               </span>
             </div>
           </div>
@@ -218,15 +322,15 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                 onContinueAsGuest();
                 onClose();
               }}
-              className="text-[#64748B] hover:text-[#0F172A] font-medium font-serif-display cursor-pointer"
+              className="text-[#475569] hover:text-[#0F172A] font-medium font-serif-display underline underline-offset-2 cursor-pointer"
             >
-              Continue in Guest Mode
+              {isSpanish ? 'Continuar en Modo Invitado Privado' : 'Continue in Private Guest Mode'}
             </button>
             <button
               onClick={onClose}
-              className="text-[#94A3B8] hover:text-[#0F172A] cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] text-scale-xs font-medium cursor-pointer shadow-vintage-xs"
             >
-              Cancel
+              {isSpanish ? 'Cerrar' : 'Cancel'}
             </button>
           </div>
         </motion.div>
@@ -234,4 +338,3 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
     </AnimatePresence>
   );
 };
-

@@ -35,6 +35,7 @@ import {
 import { UserProfile, FeedbackItem, LanguageMode, AIContributionLogItem } from '../types';
 import { MintiAvatar } from './MintiAvatar';
 import { MinimalistEmptyState } from './MinimalistEmptyState';
+import { ThinkingTrajectoryChart } from './ThinkingTrajectoryChart';
 import { translations } from '../lib/translations';
 
 interface ProfileModalProps {
@@ -71,6 +72,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [activeTab, setActiveTab] = useState<'stats' | 'contributions' | 'reports'>('stats');
   const [statusFilter, setStatusFilter] = useState<'all' | 'accepted' | 'rejected' | 'defended' | 'grammar' | 'challenge'>('all');
   const [copiedDisclosure, setCopiedDisclosure] = useState(false);
+  const isSpanish = language === 'es';
   const t = translations[language];
 
   if (!isOpen) return null;
@@ -113,24 +115,24 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       case 'grammar_improvement':
       case 'vocabulary_polish':
         return {
-          label: language === 'es' ? 'Gramática y Estilo' : 'Grammar & Polish',
+          label: isSpanish ? 'Gramática y Estilo' : 'Grammar & Polish',
           className: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]',
         };
       case 'argument_challenge':
       case 'counterpoint_test':
         return {
-          label: language === 'es' ? 'Desafío de Premisa' : 'Argument Challenge',
+          label: isSpanish ? 'Desafío de Premisa' : 'Argument Challenge',
           className: 'bg-[#5B1324]/10 text-[#5B1324] border-[#5B1324]/30',
         };
       case 'socratic_inquiry':
       case 'clarity_suggestion':
         return {
-          label: language === 'es' ? 'Retroalimentación Estructural' : 'Structural Feedback',
+          label: isSpanish ? 'Retroalimentación Estructural' : 'Structural Feedback',
           className: 'bg-[#0284C7]/10 text-[#0284C7] border-[#0284C7]/30',
         };
       case 'thesis_defense':
         return {
-          label: language === 'es' ? 'Defensa de Tesis' : 'Thesis Defense',
+          label: isSpanish ? 'Defensa de Tesis' : 'Thesis Defense',
           className: 'bg-[#1B382B]/10 text-[#1B382B] border-[#1B382B]/30',
         };
       default:
@@ -157,7 +159,40 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   const handleCopyDisclosureStatement = () => {
-    const journalStatement = `AI ASSISTANCE DISCLOSURE & ACADEMIC AUDIT STATEMENT
+    const journalStatement = isSpanish
+      ? `DECLARACIÓN DE DIVULGACIÓN ACADÉMICA Y AUDITORÍA DE IA
+========================================================================
+Título del Manuscrito: [Manuscrito Académico Autogestionado]
+Investigador / Autor: ${profile.displayName} (${profile.email})
+Fecha: ${new Date().toLocaleDateString()}
+Plataforma: MINTI Socratic Companion (v2.5)
+Idioma de Interfaz: ESPAÑOL
+
+1. DECLARACIÓN DE AUTORÍA Y AGENCIA COGNITIVA:
+El autor certifica que todas las hipótesis, marcos conceptuales, argumentos principales y conclusiones fueron formulados y evaluados de manera independiente por el investigador humano. Minti actuó como interlocutor dialéctico socrático sin generar texto no supervisado.
+
+2. DESGLOSE DE INTERVENCIONES:
+- Desafíos a Premisas y Contraargumentos: ${argumentChallenges.length}
+- Preguntas Estructurales y Clarificaciones: ${structuralFeedback.length}
+- Mejoras Gramaticales y de Estilo: ${grammarActions.length}
+- Total de Acciones Auditadas: ${totalInterventions}
+- Defensas de Autor Mantenidas Sin Cambios: ${defendedCount}
+
+3. REGISTRO CRONOLÓGICO DE INTERVENCIONES:
+${
+  contributionLogs.length === 0
+    ? 'Sin intervenciones solicitadas. Texto de autoría 100% humana directa.'
+    : contributionLogs
+        .map(
+          (log, idx) =>
+            `${idx + 1}. [${log.date}] ${log.actionType.toUpperCase()} | "${log.title}" (${log.status.toUpperCase()})` +
+            (log.originalText ? `\n   - Original: "${log.originalText}"\n   - Propuesta IA: "${log.suggestedText}"` : '')
+        )
+        .join('\n\n')
+}
+========================================================================
+Verificado según estándares de divulgación científica APA / IEEE / Nature`
+      : `AI ASSISTANCE DISCLOSURE & ACADEMIC AUDIT STATEMENT
 ========================================================================
 Manuscript Title: [Self-Authored Academic Manuscript]
 Author / Researcher: ${profile.displayName} (${profile.email})
@@ -197,7 +232,34 @@ Verified for Journal Disclosure (APA, IEEE, Nature Compliance Standards)`;
   };
 
   const handleDownloadDisclosureFile = () => {
-    const journalStatement = `AI ASSISTANCE DISCLOSURE & ACADEMIC AUDIT STATEMENT
+    const journalStatement = isSpanish
+      ? `DECLARACIÓN DE DIVULGACIÓN ACADÉMICA Y AUDITORÍA DE IA
+========================================================================
+Investigador: ${profile.displayName} (${profile.email})
+Fecha: ${new Date().toLocaleDateString()}
+Plataforma: MINTI Socratic Academic Companion
+
+[RESUMEN DE INTERVENCIONES]
+Total de Intervenciones: ${totalInterventions}
+Mejoras de Estilo: ${grammarActions.length}
+Desafíos de Argumento: ${argumentChallenges.length}
+Retroalimentación Estructural: ${structuralFeedback.length}
+Puntaje de Autoría Humana: 100%
+
+[REGISTRO DETALLADO]
+${
+  contributionLogs.length === 0
+    ? 'Sin intervenciones registradas.'
+    : contributionLogs
+        .map(
+          (log, idx) =>
+            `${idx + 1}. [${log.date}] ${log.actionType.toUpperCase()}: "${log.title}" (${log.status.toUpperCase()})\n   Descripción: ${log.description}` +
+            (log.originalText ? `\n   Original: "${log.originalText}"\n   Sugerido: "${log.suggestedText}"` : '')
+        )
+        .join('\n\n')
+}
+========================================================================`
+      : `AI ASSISTANCE DISCLOSURE & ACADEMIC AUDIT STATEMENT
 ========================================================================
 Author / Researcher: ${profile.displayName} (${profile.email})
 Date Generated: ${new Date().toLocaleDateString()}
@@ -261,11 +323,11 @@ ${
                   </h2>
                   {isGuest ? (
                     <span className="text-scale-3xs font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]">
-                      Guest Repository
+                      {isSpanish ? 'Repositorio de Invitado' : 'Guest Repository'}
                     </span>
                   ) : (
                     <span className="text-scale-3xs font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-[#0F172A] text-[#FFFFFF] border border-[#1E293B]">
-                      Google Archival
+                      {isSpanish ? 'Archivo en Google Cloud' : 'Google Archival'}
                     </span>
                   )}
                 </div>
@@ -292,7 +354,7 @@ ${
                     : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
-                {language === 'es' ? 'Perfil Cognitivo' : 'Cognitive Profile'}
+                {isSpanish ? 'Perfil Cognitivo' : 'Cognitive Profile'}
               </button>
 
               <button
@@ -305,7 +367,7 @@ ${
                 }`}
               >
                 <Scale className="w-3.5 h-3.5 text-[#0F172A]" />
-                <span>{language === 'es' ? 'Registro de Contribución' : 'Contribution Log'}</span>
+                <span>{isSpanish ? 'Registro de Contribución' : 'Contribution Log'}</span>
                 {contributionLogs.length > 0 && (
                   <span className="text-scale-3xs font-mono px-1.5 py-0.2 rounded-full bg-[#0F172A] text-[#FFFFFF] font-semibold">
                     {contributionLogs.length}
@@ -322,7 +384,7 @@ ${
                     : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
-                <span>{language === 'es' ? 'Comentarios' : 'Feedback'}</span>
+                <span>{isSpanish ? 'Comentarios' : 'Feedback'}</span>
                 {feedbackHistory.length > 0 && (
                   <span className="text-scale-3xs font-mono px-1.5 py-0.2 rounded-full bg-[#64748B] text-[#FFFFFF] font-semibold">
                     {feedbackHistory.length}
@@ -335,7 +397,7 @@ ${
             <div className="flex items-center gap-1.5 pb-2">
               <span className="text-scale-3xs font-mono font-semibold text-[#64748B] flex items-center gap-1">
                 <Languages className="w-3 h-3 text-[#475569]" />
-                {language === 'es' ? 'Idioma:' : 'Lang:'}
+                {isSpanish ? 'Idioma:' : 'Lang:'}
               </span>
               <div className="flex items-center rounded-lg bg-[#E2E8F0] p-0.5 text-scale-3xs font-mono font-semibold">
                 <button
@@ -391,7 +453,7 @@ ${
                   {/* Progress Bar */}
                   <div className="space-y-1">
                     <div className="flex justify-between text-scale-2xs text-[#64748B] font-mono">
-                      <span>Progression to Next Tier</span>
+                      <span>{isSpanish ? 'Progreso hacia el siguiente nivel' : 'Progression to Next Tier'}</span>
                       <span>{progressPercent}%</span>
                     </div>
                     <div className="w-full h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden">
@@ -403,6 +465,14 @@ ${
                   </div>
                 </div>
 
+                {/* D3 Thinking Trajectory Longitudinal Rigor Chart */}
+                <ThinkingTrajectoryChart
+                  data={profile.rigorTrajectory}
+                  language={language}
+                  userLevel={profile.level}
+                  totalXP={profile.xp}
+                />
+
                 {/* Socratic Streak & Stats */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-1 shadow-vintage-xs">
@@ -411,7 +481,7 @@ ${
                       <span>{t.streakDays}</span>
                     </div>
                     <div className="text-scale-lg font-serif-display font-bold text-[#0F172A]">
-                      {profile.streak} {language === 'es' ? 'Días' : 'Days'}
+                      {profile.streak} {isSpanish ? 'Días' : 'Days'}
                     </div>
                   </div>
 
@@ -421,7 +491,7 @@ ${
                       <span>{t.authorshipDefense}</span>
                     </div>
                     <div className="text-scale-lg font-serif-display font-bold text-[#1B382B]">
-                      100% Researcher
+                      100% {isSpanish ? 'Investigador' : 'Researcher'}
                     </div>
                   </div>
                 </div>
@@ -431,10 +501,12 @@ ${
                   <div className="p-3.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between gap-3 shadow-vintage-xs">
                     <div>
                       <div className="font-serif-display font-semibold text-[#0F172A] text-scale-xs">
-                        Synchronize with Google Account
+                        {isSpanish ? 'Sincronizar con Cuenta de Google' : 'Synchronize with Google Account'}
                       </div>
                       <div className="text-scale-2xs text-[#64748B] font-serif-body">
-                        Safeguard manuscripts and Socratic progress across browser sessions
+                        {isSpanish
+                          ? 'Protege tus manuscritos y progreso socrático entre sesiones de navegación'
+                          : 'Safeguard manuscripts and Socratic progress across browser sessions'}
                       </div>
                     </div>
                     <button
@@ -444,7 +516,7 @@ ${
                       }}
                       className="px-3.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold whitespace-nowrap shadow-vintage-xs cursor-pointer"
                     >
-                      Sign In
+                      {isSpanish ? 'Iniciar Sesión' : 'Sign In'}
                     </button>
                   </div>
                 )}
@@ -453,14 +525,14 @@ ${
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-scale-3xs font-mono font-semibold text-[#475569] uppercase tracking-wider">
-                      Recent Dialectic Engagements
+                      {isSpanish ? 'Compromisos Dialécticos Recientes' : 'Recent Dialectic Engagements'}
                     </span>
                     <button
                       onClick={onResetHistory}
                       className="text-[#94A3B8] hover:text-[#0F172A] text-scale-3xs font-mono flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      <span>Reset</span>
+                      <span>{isSpanish ? 'Restablecer' : 'Reset'}</span>
                     </button>
                   </div>
 
@@ -491,7 +563,7 @@ ${
                       </div>
                       <div>
                         <span className="font-serif-display font-bold text-scale-sm text-[#FFFFFF] block">
-                          {language === 'es' ? 'Declaración de Divulgación Académica' : 'Academic AI Disclosure Log'}
+                          {isSpanish ? 'Declaración de Divulgación Académica' : 'Academic AI Disclosure Log'}
                         </span>
                         <span className="text-scale-3xs font-mono text-[#94A3B8]">
                           APA &bull; IEEE &bull; Nature Publishing Compliance
@@ -503,20 +575,20 @@ ${
                       <button
                         onClick={handleCopyDisclosureStatement}
                         className="px-2.5 py-1.5 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#475569] text-scale-3xs font-mono font-semibold text-[#FFFFFF] transition-colors flex items-center gap-1.5 cursor-pointer shadow-vintage-xs"
-                        title="Copy formatted disclosure statement for journal submission"
+                        title={isSpanish ? 'Copiar declaración de divulgación para revistas académicas' : 'Copy formatted disclosure statement for journal submission'}
                       >
                         {copiedDisclosure ? (
                           <Check className="w-3 h-3 text-[#38BDF8]" />
                         ) : (
                           <ClipboardCopy className="w-3 h-3 text-[#CBD5E1]" />
                         )}
-                        <span>{copiedDisclosure ? (language === 'es' ? 'Copiado' : 'Copied') : (language === 'es' ? 'Copiar Declaración' : 'Copy Disclosure')}</span>
+                        <span>{copiedDisclosure ? (isSpanish ? 'Copiado' : 'Copied') : (isSpanish ? 'Copiar Declaración' : 'Copy Disclosure')}</span>
                       </button>
 
                       <button
                         onClick={handleDownloadDisclosureFile}
                         className="p-1.5 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#475569] text-[#FFFFFF] transition-colors shadow-vintage-xs cursor-pointer"
-                        title="Download Academic Disclosure Statement (.txt)"
+                        title={isSpanish ? 'Descargar Declaración de Divulgación (.txt)' : 'Download Academic Disclosure Statement (.txt)'}
                       >
                         <Download className="w-3 h-3" />
                       </button>
@@ -524,7 +596,7 @@ ${
                   </div>
 
                   <p className="text-scale-3xs text-[#CBD5E1] font-serif-body leading-relaxed border-t border-[#1E293B] pt-2">
-                    {language === 'es'
+                    {isSpanish
                       ? 'Registro inmutable de intervenciones de IA. Clasifica sugerencias gramaticales, desafíos a premisas y defensas argumentales para certificar la autoría cognitiva del investigador.'
                       : 'Structured audit of all AI-assisted actions (grammar polishing, premise stress-testing, structural feedback). Quantifies human cognitive agency for thesis and journal peer review.'}
                   </p>
@@ -533,34 +605,52 @@ ${
                 {/* Quantitative Transparency Metrics Card */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
-                    <div className="text-scale-3xs font-mono font-semibold text-[#64748B] uppercase">Interventions</div>
+                    <div className="text-scale-3xs font-mono font-semibold text-[#64748B] uppercase">
+                      {isSpanish ? 'Intervenciones' : 'Interventions'}
+                    </div>
                     <div className="text-scale-base font-serif-display font-bold text-[#0F172A]">{totalInterventions}</div>
-                    <div className="text-scale-3xs text-[#475569] font-serif-body">Total Events</div>
+                    <div className="text-scale-3xs text-[#475569] font-serif-body">
+                      {isSpanish ? 'Eventos Totales' : 'Total Events'}
+                    </div>
                   </div>
 
                   <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
-                    <div className="text-scale-3xs font-mono font-semibold text-[#5B1324] uppercase">Challenges</div>
+                    <div className="text-scale-3xs font-mono font-semibold text-[#5B1324] uppercase">
+                      {isSpanish ? 'Desafíos' : 'Challenges'}
+                    </div>
                     <div className="text-scale-base font-serif-display font-bold text-[#5B1324]">{argumentChallenges.length}</div>
-                    <div className="text-scale-3xs text-[#475569] font-serif-body">Premise Stress-Tests</div>
+                    <div className="text-scale-3xs text-[#475569] font-serif-body">
+                      {isSpanish ? 'Poner a Prueba Premisa' : 'Premise Stress-Tests'}
+                    </div>
                   </div>
 
                   <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
-                    <div className="text-scale-3xs font-mono font-semibold text-[#0284C7] uppercase">Structural</div>
+                    <div className="text-scale-3xs font-mono font-semibold text-[#0284C7] uppercase">
+                      {isSpanish ? 'Estructural' : 'Structural'}
+                    </div>
                     <div className="text-scale-base font-serif-display font-bold text-[#0284C7]">{structuralFeedback.length}</div>
-                    <div className="text-scale-3xs text-[#475569] font-serif-body">Logical Scaffolding</div>
+                    <div className="text-scale-3xs text-[#475569] font-serif-body">
+                      {isSpanish ? 'Andamiaje Lógico' : 'Logical Scaffolding'}
+                    </div>
                   </div>
 
                   <div className="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-center space-y-0.5 shadow-vintage-xs">
-                    <div className="text-scale-3xs font-mono font-semibold text-[#1B382B] uppercase">Authorship</div>
+                    <div className="text-scale-3xs font-mono font-semibold text-[#1B382B] uppercase">
+                      {isSpanish ? 'Autoría' : 'Authorship'}
+                    </div>
                     <div className="text-scale-base font-serif-display font-bold text-[#1B382B]">100%</div>
-                    <div className="text-scale-3xs text-[#1B382B] font-serif-body">Researcher Primacy</div>
+                    <div className="text-scale-3xs text-[#1B382B] font-serif-body">
+                      {isSpanish ? 'Primacía del Autor' : 'Researcher Primacy'}
+                    </div>
                   </div>
                 </div>
 
                 {/* Filter & Category Tabs */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-scale-3xs font-mono border-b border-[#E2E8F0]">
                   <Filter className="w-3 h-3 text-[#64748B] flex-shrink-0" />
-                  <span className="text-[#64748B] uppercase font-semibold mr-1">Filter:</span>
+                  <span className="text-[#64748B] uppercase font-semibold mr-1">
+                    {isSpanish ? 'Filtro:' : 'Filter:'}
+                  </span>
                   <button
                     onClick={() => setStatusFilter('all')}
                     className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
@@ -569,7 +659,7 @@ ${
                         : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
-                    All ({totalInterventions})
+                    {isSpanish ? 'Todos' : 'All'} ({totalInterventions})
                   </button>
                   <button
                     onClick={() => setStatusFilter('challenge')}
@@ -579,7 +669,7 @@ ${
                         : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
-                    Argument Challenges ({argumentChallenges.length})
+                    {isSpanish ? 'Desafíos de Premisas' : 'Argument Challenges'} ({argumentChallenges.length})
                   </button>
                   <button
                     onClick={() => setStatusFilter('grammar')}
@@ -589,7 +679,7 @@ ${
                         : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
-                    Grammar &amp; Polish ({grammarActions.length})
+                    {isSpanish ? 'Gramática y Estilo' : 'Grammar & Polish'} ({grammarActions.length})
                   </button>
                   <button
                     onClick={() => setStatusFilter('defended')}
@@ -599,7 +689,7 @@ ${
                         : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
-                    Defended ({defendedCount})
+                    {isSpanish ? 'Defendidos' : 'Defended'} ({defendedCount})
                   </button>
                   <button
                     onClick={() => setStatusFilter('accepted')}
@@ -609,7 +699,7 @@ ${
                         : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
-                    Accepted ({acceptedCount})
+                    {isSpanish ? 'Aceptados' : 'Accepted'} ({acceptedCount})
                   </button>
                   <button
                     onClick={() => setStatusFilter('rejected')}
@@ -619,7 +709,7 @@ ${
                         : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
-                    Rejected ({rejectedCount})
+                    {isSpanish ? 'Rechazados' : 'Rejected'} ({rejectedCount})
                   </button>
                 </div>
 
@@ -627,13 +717,14 @@ ${
                 {filteredLogs.length === 0 ? (
                   <MinimalistEmptyState
                     type="contribution_log"
+                    language={language}
                     title={
                       statusFilter === 'all'
-                        ? (language === 'es' ? 'Sin registros de intervenciones de IA' : 'No AI Interventions Logged Yet')
-                        : `No records under '${statusFilter}' filter`
+                        ? (isSpanish ? 'Sin registros de intervenciones de IA' : 'No AI Interventions Logged Yet')
+                        : (isSpanish ? `Sin registros bajo el filtro '${statusFilter}'` : `No records under '${statusFilter}' filter`)
                     }
                     description={
-                      language === 'es'
+                      isSpanish
                         ? 'Al responder preguntas socráticas, resolver desafíos o aplicar sugerencias de estilo, las acciones se registrarán aquí con sello cronológico para divulgación académica.'
                         : 'Interacting with Minti (resolving Socratic challenges, accepting grammar edits, or defending premises) records immutable timestamps here for scholarly disclosures.'
                     }
@@ -669,7 +760,7 @@ ${
                                   : 'bg-[#5B1324]/10 text-[#5B1324] border-[#5B1324]/30'
                               }`}
                             >
-                              {log.status === 'defended' ? '✓ DEFENDED (UNCHANGED)' : log.status}
+                              {log.status === 'defended' ? (isSpanish ? '✓ DEFENDIDO (SIN CAMBIOS)' : '✓ DEFENDED (UNCHANGED)') : log.status}
                             </span>
                           </div>
 
@@ -684,11 +775,15 @@ ${
                           {log.originalText && log.suggestedText && (
                             <div className="pt-1.5 text-scale-3xs font-serif-body space-y-1 border-t border-[#E2E8F0]">
                               <div className="text-[#5B1324] line-through bg-[#5B1324]/5 px-2 py-1 rounded border border-[#5B1324]/10">
-                                <span className="font-mono font-bold mr-1 text-scale-3xs text-[#5B1324]">[Original]:</span>
+                                <span className="font-mono font-bold mr-1 text-scale-3xs text-[#5B1324]">
+                                  {isSpanish ? '[Original]:' : '[Original]:'}
+                                </span>
                                 {log.originalText}
                               </div>
                               <div className="text-[#0F172A] font-medium bg-[#FFFFFF] border border-[#CBD5E1] px-2 py-1 rounded">
-                                <span className="font-mono font-bold mr-1 text-scale-3xs text-[#0F172A]">[Suggested]:</span>
+                                <span className="font-mono font-bold mr-1 text-scale-3xs text-[#0F172A]">
+                                  {isSpanish ? '[Propuesto por IA]:' : '[Suggested]:'}
+                                </span>
                                 {log.suggestedText}
                               </div>
                             </div>
@@ -706,27 +801,28 @@ ${
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-scale-3xs font-mono font-semibold text-[#475569] uppercase tracking-wider">
-                    Submissions &amp; Reports ({feedbackHistory.length})
+                    {isSpanish ? 'Envíos y Reflexiones' : 'Submissions & Reports'} ({feedbackHistory.length})
                   </span>
                   {feedbackHistory.length > 0 && (
                     <button
                       onClick={onClearFeedbackHistory}
                       className="text-[#94A3B8] hover:text-[#5B1324] text-scale-3xs font-mono cursor-pointer"
                     >
-                      Clear Log
+                      {isSpanish ? 'Limpiar Registro' : 'Clear Log'}
                     </button>
                   )}
                 </div>
 
                 {feedbackHistory.length === 0 ? (
                   <MinimalistEmptyState
-                    title={language === 'es' ? 'Sin registros de comentarios' : 'No Feedback Logs Recorded'}
+                    language={language}
+                    title={isSpanish ? 'Sin registros de comentarios' : 'No Feedback Logs Recorded'}
                     description={
-                      language === 'es'
+                      isSpanish
                         ? 'Envía observaciones o reflexiones sobre la experiencia socrática para archivarlas aquí.'
                         : 'Submit reflections, bug reports, or dialectic suggestions to archive them here.'
                     }
-                    actionLabel={language === 'es' ? 'Enviar Reflexión' : 'Submit Feedback'}
+                    actionLabel={isSpanish ? 'Enviar Reflexión' : 'Submit Feedback'}
                     onAction={() => {
                       onClose();
                       onOpenFeedbackModal?.();
@@ -752,7 +848,7 @@ ${
                         <p className="text-scale-xs text-[#475569] font-serif-body">{item.message}</p>
                         {item.draftTitle && (
                           <div className="text-scale-3xs text-[#0F172A] font-mono">
-                            Manuscript: {item.draftTitle}
+                            {isSpanish ? 'Manuscrito:' : 'Manuscript:'} {item.draftTitle}
                           </div>
                         )}
                       </div>
@@ -766,13 +862,13 @@ ${
           {/* Footer */}
           <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between">
             <div className="text-scale-3xs font-mono text-[#64748B]">
-              MINTI Socratic Engine v2.5 &bull; Transparency Guardrails Active
+              MINTI Socratic Engine v2.5 &bull; {isSpanish ? 'Garantías de Transparencia Activas' : 'Transparency Guardrails Active'}
             </div>
             <button
               onClick={onClose}
               className="px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs cursor-pointer"
             >
-              Done
+              {isSpanish ? 'Aceptar' : 'Done'}
             </button>
           </div>
         </motion.div>

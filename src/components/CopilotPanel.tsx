@@ -21,6 +21,9 @@ import {
   Sliders,
   Layers,
   FileCheck,
+  Globe,
+  ExternalLink,
+  Search,
 } from 'lucide-react';
 import {
   PersonaMode,
@@ -143,11 +146,26 @@ ${contributionLogs.map((log) => `- [${log.date}] ${log.title}: ${log.description
       {/* Top Copilot Header with Minti & Mode */}
       <div className="p-4 bg-[#0F172A] text-[#FFFFFF] border-b border-[#1E293B]">
         <div className="flex items-start gap-3">
-          <MintiAvatar
-            mode={currentMode}
-            size="sm"
-            isThinking={isAnalyzing || isProcessingStep}
-          />
+          {/* Mascot Swimming / Floating Wrapper */}
+          <motion.div
+            animate={{
+              y: [-3, 3, -3],
+              rotate: [-2, 2, -2],
+            }}
+            transition={{
+              duration: 3.5,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+            className="flex-shrink-0"
+          >
+            <MintiAvatar
+              mode={currentMode}
+              size="sm"
+              isThinking={isAnalyzing || isProcessingStep}
+            />
+          </motion.div>
+
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
@@ -289,6 +307,61 @@ ${contributionLogs.map((log) => `- [${log.date}] ${log.title}: ${log.description
                   </div>
                 </div>
 
+                {/* Google Search Grounding: Academic Literature Verification Card */}
+                {activeCheckpoint.grounding_verified && (
+                  <div className="p-3.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] space-y-2.5 shadow-vintage-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-scale-xs font-serif-display font-bold text-[#0F172A]">
+                        <Globe className="w-3.5 h-3.5 text-[#0F172A]" />
+                        <span>
+                          {language === 'es'
+                            ? 'Verificación Académica (Google Search Grounding)'
+                            : 'Academic Grounding (Google Search)'}
+                        </span>
+                      </div>
+                      <span className="text-scale-3xs font-mono uppercase font-semibold px-2 py-0.5 rounded bg-[#1B382B] text-[#FFFFFF]">
+                        {activeCheckpoint.grounding_status === 'empirically_supported'
+                          ? language === 'es' ? 'Evidencia Fuerte' : 'Empirically Supported'
+                          : activeCheckpoint.grounding_status === 'contested_in_literature'
+                          ? language === 'es' ? 'Debate Abierto' : 'Contested in Literature'
+                          : language === 'es' ? 'Premisa a Delimitar' : 'Needs Empirical Bounds'}
+                      </span>
+                    </div>
+
+                    {activeCheckpoint.literature_context && (
+                      <p className="text-scale-xs text-[#334155] font-serif-body leading-relaxed">
+                        {activeCheckpoint.literature_context}
+                      </p>
+                    )}
+
+                    {/* Cited Academic Sources */}
+                    {activeCheckpoint.grounding_sources && activeCheckpoint.grounding_sources.length > 0 && (
+                      <div className="space-y-1 pt-1.5 border-t border-[#E2E8F0]">
+                        <div className="text-scale-3xs font-mono font-semibold text-[#64748B] uppercase tracking-wider flex items-center gap-1">
+                          <BookOpen className="w-3 h-3 text-[#475569]" />
+                          <span>{language === 'es' ? 'Publicaciones y Bases Consultadas:' : 'Consulted Academic Sources:'}</span>
+                        </div>
+                        <div className="space-y-1">
+                          {activeCheckpoint.grounding_sources.map((src, sIdx) => (
+                            <a
+                              key={sIdx}
+                              href={src.uri}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="flex items-center justify-between p-1.5 rounded-md bg-[#FFFFFF] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-scale-3xs text-[#0F172A] font-serif-body group transition-colors"
+                            >
+                              <span className="truncate pr-2 font-medium group-hover:underline">
+                                {src.title}
+                              </span>
+                              <ExternalLink className="w-3 h-3 text-[#64748B] group-hover:text-[#0F172A] flex-shrink-0" />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Question Section */}
                 <div className="p-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] space-y-3 shadow-vintage-xs">
                   <div className="text-scale-xs font-semibold text-[#0F172A] flex items-center gap-1.5 font-serif-display">
@@ -408,15 +481,52 @@ ${contributionLogs.map((log) => `- [${log.date}] ${log.title}: ${log.description
               </div>
             )}
 
-            {/* Empty State: No Active Issues */}
+            {/* Empty State: No Active Issues with Floating Swimming Dolphin Mascot */}
             {!isAnalyzing && (!activeCheckpoint || activeCheckpoint.status !== 'active') && (
-              <MinimalistEmptyState
-                type="defense"
-                title={language === 'es' ? 'Lógica del Manuscrito Coherente' : 'Dialectic Reasoning Sound'}
-                description={language === 'es' ? 'Escribe más en tu manuscrito o presiona "Interrogar Premisa" para poner a prueba tus afirmaciones.' : 'Write further claims or trigger "Interrogate Premise" to test your logic against counterarguments.'}
-                actionLabel={t.interrogatePremise}
-                onAction={onTriggerAnalyze}
-              />
+              <div className="space-y-4">
+                {/* Floating Mascot Showcase Card */}
+                <div className="p-4 rounded-xl bg-gradient-to-b from-[#F8FAFC] to-[#F1F5F9] border border-[#CBD5E1] shadow-vintage-xs relative overflow-hidden">
+                  <div className="flex items-center gap-3.5">
+                    <motion.div
+                      animate={{
+                        y: [-5, 5, -5],
+                        rotate: [-3, 3, -3],
+                      }}
+                      transition={{
+                        duration: 3.2,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      }}
+                      className="flex-shrink-0"
+                    >
+                      <MintiAvatar
+                        mode={currentMode}
+                        size="md"
+                        interactive={true}
+                      />
+                    </motion.div>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-scale-2xs font-mono font-semibold text-[#0F172A]">
+                        <span>Minti is Swimming Alongside</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7] animate-pulse" />
+                      </div>
+                      <p className="text-scale-xs text-[#475569] font-serif-body italic leading-relaxed">
+                        {language === 'es'
+                          ? '«Escribe tus afirmaciones. Examinaré la evidencia cuando presiones Interrogar.»'
+                          : '“Draft your claims freely. I will test for implicit leaps as you write.”'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <MinimalistEmptyState
+                  type="defense"
+                  title={language === 'es' ? 'Lógica del Manuscrito Coherente' : 'Dialectic Reasoning Sound'}
+                  description={language === 'es' ? 'Escribe más en tu manuscrito o presiona "Interrogar Premisa" para poner a prueba tus afirmaciones.' : 'Write further claims or trigger "Interrogate Premise" to test your logic against counterarguments.'}
+                  actionLabel={t.interrogatePremise}
+                  onAction={onTriggerAnalyze}
+                />
+              </div>
             )}
           </>
         )}

@@ -1,7 +1,9 @@
 {
-  "name": "MINTI",
-  "description": "A professional Socratic writing and research companion designed around researcher control, argument interrogation, language refinement, and explicit academic guardrails.",
-  "requestFramePermissions": [],
+  "name": "minti_ai_copilot",
+  "description": "A professional Socratic research and writing AI copilot designed around researcher control, argument interrogation, language refinement, and explicit academic guardrails.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]

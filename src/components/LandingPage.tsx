@@ -626,58 +626,59 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Direct, Simple Scholar Feedback Section on Landing Page */}
-      <section className="py-16 px-6 bg-[#FFFFFF] border-b border-[#E2E8F0]">
+      <section id="scholar-feedback-section" className="py-16 px-6 bg-[#FFFFFF] border-b border-[#E2E8F0]">
         <div className="max-w-2xl mx-auto space-y-6">
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] text-scale-3xs font-mono font-semibold">
-              <MessageSquare className="w-3.5 h-3.5 text-[#5B1324]" />
-              <span>Scholar Feedback &amp; Ideas</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0F172A] text-[#FFFFFF] text-scale-3xs font-mono font-semibold shadow-vintage-xs">
+              <MessageSquare className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <span>Direct Scholar Feedback</span>
             </div>
             <h2 className="text-scale-2xl font-serif-display font-bold text-[#0F172A]">
-              Share Your Thoughts with MINTI
+              Send Comments Directly to the Minti Team
             </h2>
-            <p className="text-scale-xs text-[#64748B] leading-relaxed">
-              We refine our Socratic reasoning engine based directly on researcher and student insights.
+            <p className="text-scale-xs text-[#475569] leading-relaxed font-serif-body">
+              No account, sign-in, or modal required. Share what you think about Socratic inquiry, suggestions, or bug reports.
             </p>
           </div>
 
           {/* Quick Feedback Form Card */}
-          <div className="p-6 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] shadow-vintage-sm space-y-4">
+          <div className="p-6 sm:p-8 rounded-2xl bg-[#F8FAFC] border-2 border-[#CBD5E1] shadow-vintage-md space-y-5">
             {quickFeedbackSubmitted ? (
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="p-6 text-center space-y-3 bg-[#FFFFFF] rounded-xl border border-[#CBD5E1]"
+                className="p-8 text-center space-y-3 bg-[#FFFFFF] rounded-xl border border-[#CBD5E1]"
               >
-                <div className="w-10 h-10 rounded-full bg-[#1B382B]/10 text-[#1B382B] mx-auto flex items-center justify-center">
-                  <CheckCheck className="w-5 h-5" />
+                <div className="w-12 h-12 rounded-full bg-[#0F172A] text-[#FFFFFF] mx-auto flex items-center justify-center shadow-vintage-xs">
+                  <CheckCheck className="w-6 h-6 text-[#38BDF8]" />
                 </div>
                 <div className="font-serif-display font-bold text-scale-base text-[#0F172A]">
-                  Thank You for Your Scholar Feedback!
+                  Thank You for Your Feedback!
                 </div>
                 <p className="text-scale-xs text-[#475569] font-serif-body">
-                  Your reflection has been recorded into the MINTI archive.
+                  Your comment has been transmitted to the Minti engineering &amp; academic integrity team.
                 </p>
               </motion.div>
             ) : (
               <form onSubmit={handleSendQuickFeedback} className="space-y-4">
                 {/* 1-Click Star Rating */}
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-[#FFFFFF] border border-[#CBD5E1]">
                   <span className="text-scale-xs font-serif-display font-semibold text-[#0F172A]">
-                    Overall Experience:
+                    Overall Experience Rating:
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         key={star}
                         type="button"
                         onClick={() => setQuickRating(star)}
-                        className="p-1 text-[#CBD5E1] hover:text-[#C5A059] transition-colors cursor-pointer"
+                        className="p-1 text-[#CBD5E1] hover:text-[#0F172A] transition-colors cursor-pointer"
+                        title={`${star} star${star > 1 ? 's' : ''}`}
                       >
                         <Star
                           className={`w-5 h-5 ${
                             star <= quickRating
-                              ? 'text-[#C5A059] fill-[#C5A059]'
+                              ? 'text-[#0F172A] fill-[#0F172A]'
                               : 'text-[#CBD5E1]'
                           }`}
                         />
@@ -687,11 +688,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
 
                 {/* Quick Topic Chips */}
-                <div className="space-y-1.5">
-                  <span className="text-scale-2xs font-mono uppercase text-[#64748B] font-semibold">
-                    Category:
+                <div className="space-y-2">
+                  <span className="text-scale-2xs font-mono uppercase text-[#475569] font-semibold">
+                    Topic Category:
                   </span>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[
                       { id: 'curriculum', label: 'Socratic Logic' },
                       { id: 'persona', label: 'Dolphin Persona' },
@@ -702,10 +703,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         key={cat.id}
                         type="button"
                         onClick={() => setQuickCategory(cat.id as any)}
-                        className={`px-3 py-1 rounded-lg text-scale-2xs font-mono font-medium transition-colors cursor-pointer border ${
+                        className={`px-3 py-1.5 rounded-lg text-scale-2xs font-mono font-semibold transition-all cursor-pointer border text-center ${
                           quickCategory === cat.id
                             ? 'bg-[#0F172A] text-[#FFFFFF] border-[#0F172A] shadow-vintage-xs'
-                            : 'bg-[#FFFFFF] text-[#475569] border-[#E2E8F0] hover:border-[#CBD5E1]'
+                            : 'bg-[#FFFFFF] text-[#475569] border-[#CBD5E1] hover:border-[#0F172A] hover:text-[#0F172A]'
                         }`}
                       >
                         {cat.label}
@@ -714,29 +715,37 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
                 </div>
 
-                {/* Message Input */}
+                {/* High-visibility Message Input */}
                 <div className="space-y-1.5">
+                  <label htmlFor="landing-feedback-input" className="text-scale-2xs font-mono uppercase text-[#475569] font-semibold flex items-center justify-between">
+                    <span>Your Thoughts &amp; Suggestions:</span>
+                    <span className="text-scale-3xs text-[#94A3B8] font-normal">{quickMessage.length}/1000</span>
+                  </label>
                   <textarea
-                    rows={3}
+                    id="landing-feedback-input"
+                    rows={4}
+                    maxLength={1000}
                     value={quickMessage}
                     onChange={(e) => setQuickMessage(e.target.value)}
-                    placeholder="Tell us what you liked or how we can make Socratic inquiry even sharper..."
-                    className="w-full p-3 rounded-xl bg-[#FFFFFF] border border-[#CBD5E1] text-scale-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F172A] font-serif-body resize-none"
+                    placeholder="Type your feedback, feature idea, or comments directly to the Minti team..."
+                    className="w-full p-3.5 rounded-xl bg-[#FFFFFF] border-2 border-[#CBD5E1] text-scale-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F172A] focus:ring-1 focus:ring-[#0F172A] font-serif-body resize-none leading-relaxed transition-all"
                   />
                 </div>
 
                 {/* Submit Button */}
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-scale-3xs font-mono text-[#64748B]">
-                    Instant submission &bull; No account required
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                  <span className="text-scale-3xs font-mono text-[#64748B] flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-[#0F172A]" />
+                    <span>Instant submission &bull; No login required</span>
                   </span>
                   <button
+                    id="landing-submit-feedback-btn"
                     type="submit"
                     disabled={!quickMessage.trim()}
-                    className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold disabled:opacity-50 transition-colors shadow-vintage-xs flex items-center gap-1.5 cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-vintage-xs flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Submit Feedback</span>
+                    <Send className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <span>Send Feedback to Minti</span>
                   </button>
                 </div>
               </form>

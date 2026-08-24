@@ -302,16 +302,17 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Center/Right: Ocean Easter Egg + Language Toggle + Focus Timer + XP + Auth */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
-          {/* Fun Oceanic Dive Easter Egg Button */}
+          {/* Prominent Ocean Dive Easter Egg Overlay Trigger Button */}
           {onTriggerOceanicDive && (
             <button
               id="ocean-dive-easter-egg-btn"
               onClick={onTriggerOceanicDive}
-              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0284C7]/10 hover:bg-[#0284C7]/20 border border-[#38BDF8]/40 text-[#0284C7] text-scale-3xs font-mono font-semibold transition-colors shadow-vintage-xs cursor-pointer"
-              title="Dive into deep waters with Minti the Dolphin!"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] border border-[#334155] text-[#FFFFFF] text-scale-3xs font-mono font-semibold transition-all shadow-vintage-xs cursor-pointer hover:scale-[1.02] group"
+              title="Trigger full-screen stylized ocean scene with jumping dolphin mascot!"
             >
-              <Waves className="w-3 h-3 text-[#0284C7] animate-pulse" />
-              <span className="hidden md:inline">Ocean Dive</span>
+              <Waves className="w-3.5 h-3.5 text-[#38BDF8] group-hover:animate-pulse" />
+              <span className="hidden sm:inline">Ocean Dive</span>
+              <span className="text-xs">🐬</span>
             </button>
           )}
 
@@ -374,10 +375,10 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F1F5F9] transition-colors text-scale-xs font-semibold shadow-vintage-xs cursor-pointer"
             title="Critical Thinking XP & Dialectic Streak"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#0284C7]" />
             <span className="font-mono">{profile.xp} XP</span>
             <div className="hidden lg:flex items-center gap-1 pl-1.5 border-l border-[#E2E8F0] text-[#64748B] font-normal">
-              <Flame className="w-3 h-3 text-[#5B1324]" />
+              <Flame className="w-3 h-3 text-[#0F172A]" />
               <span className="font-mono">{profile.streak}d</span>
             </div>
           </button>
@@ -398,19 +399,19 @@ export const Header: React.FC<HeaderProps> = ({
               className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] text-scale-xs font-medium hover:bg-[#F1F5F9] transition-colors cursor-pointer"
               title="Signed in"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1B382B]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0F172A]" />
               <span className="truncate max-w-[90px] font-serif-display">{profile.displayName}</span>
             </button>
           )}
 
-          {/* Bright Feedback Button */}
+          {/* Feedback Button */}
           <button
             id="open-feedback-btn"
             onClick={onOpenFeedback}
             className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer font-serif-display"
             title="Feedback & Bug Reports"
           >
-            <MessageSquare className="w-3.5 h-3.5 text-[#5B1324]" />
+            <MessageSquare className="w-3.5 h-3.5 text-[#0F172A]" />
             <span className="hidden md:inline">Feedback</span>
           </button>
 
