@@ -34,7 +34,174 @@ export const COLLECTIONS = {
   FEEDBACK: 'feedback',
   BUG_REPORTS: 'bug_reports',
   DRAFTS: 'drafts',
+  ARCHIVED_DRAFTS: 'archived_drafts',
+  APP_HEALTH: 'app_health',
 };
+
+// Authorized administrator emails
+export const ADMIN_EMAILS = [
+  (import.meta.env.VITE_ADMIN_EMAIL || 'ebee6122007@gmail.com').toLowerCase(),
+];
+
+export function isUserAdmin(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.trim().toLowerCase();
+  return ADMIN_EMAILS.includes(clean);
+}
+
+/**
+ * Log an aggregated app health metric record to Firestore
+ */
+export async function logAppHealthMetricToFirestore(metric: {
+  activeUsers: number;
+  totalInquiries: number;
+  apiSuccessRate: number;
+  avgLatencyMs: number;
+  quotaStatus: string;
+  reportedBy?: string;
+  notes?: string;
+}) {
+  try {
+    const healthCollection = collection(db, COLLECTIONS.APP_HEALTH);
+    const docRef = await addDoc(healthCollection, {
+      ...metric,
+      timestamp: serverTimestamp(),
+      isoTimestamp: new Date().toISOString(),
+    });
+    return { success: true, id: docRef.id };
+  } catch (err) {
+    return { success: false, error: err };
+  }
+}
+
+/**
+ * Fetch aggregated usage metrics and telemetry from Firestore
+ */
+export async function fetchAppHealthMetricsFromFirestore() {
+  try {
+    const usersSnap = await getDocs(collection(db, COLLECTIONS.USERS));
+    const feedbackSnap = await getDocs(collection(db, COLLECTIONS.FEEDBACK));
+    const bugSnap = await getDocs(collection(db, COLLECTIONS.BUG_REPORTS));
+    const healthSnap = await getDocs(collection(db, COLLECTIONS.APP_HEALTH));
+
+    const registeredUsers = usersSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const recentFeedback = feedbackSnap.docs.map((doc) => {
+      const data = doc.data();
+      let createdAtIso = new Date().toISOString();
+      if (data.createdAt?.toDate) {
+        createdAtIso = data.createdAt.toDate().toISOString();
+      } else if (typeof data.createdAt === 'string') {
+        createdAtIso = data.createdAt;
+      } else if (data.clientTimestamp) {
+        createdAtIso = data.clientTimestamp;
+      }
+      return {
+        id: doc.id,
+        ...data,
+        createdAt: createdAtIso,
+        status: data.status || 'new',
+        rating: typeof data.rating === 'number' ? data.rating : 5,
+        type: data.type || 'curriculum',
+        message: data.message || '',
+        userEmail: data.userEmail || (data.isGuest ? 'Guest Scholar' : 'Scholar'),
+      };
+    });
+
+    // Sort feedback newest first so recent feedback is always at top
+    recentFeedback.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    const bugReports = bugSnap.docs.map((doc) => {
+      const data = doc.data();
+      let reportedAtIso = new Date().toISOString();
+      if (data.reportedAt?.toDate) {
+        reportedAtIso = data.reportedAt.toDate().toISOString();
+      } else if (typeof data.reportedAt === 'string') {
+        reportedAtIso = data.reportedAt;
+      }
+      return { id: doc.id, ...data, reportedAt: reportedAtIso };
+    });
+    const historicalMetrics = healthSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+    return {
+      success: true,
+      totalRegisteredUsers: registeredUsers.length,
+      registeredUsers,
+      totalFeedbackCount: recentFeedback.length,
+      recentFeedback,
+      totalBugReports: bugReports.length,
+      bugReports,
+      historicalMetrics,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error,
+      totalRegisteredUsers: 0,
+      registeredUsers: [],
+      totalFeedbackCount: 0,
+      recentFeedback: [],
+      totalBugReports: 0,
+      bugReports: [],
+      historicalMetrics: [],
+    };
+  }
+}
+
+/**
+ * Perform genuine Firebase Google Sign-In with popup
+ */
+export async function loginWithGooglePopup(): Promise<{
+  success: boolean;
+  user?: {
+    uid: string;
+    displayName: string;
+    email: string;
+    avatarUrl?: string;
+    isGuest: boolean;
+  };
+  error?: string;
+  code?: string;
+}> {
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    const u = result.user;
+    const userData = {
+      uid: u.uid,
+      displayName: u.displayName || (u.email ? u.email.split('@')[0] : 'Google Scholar'),
+      email: u.email || '',
+      avatarUrl: u.photoURL || undefined,
+      isGuest: false,
+    };
+    return { success: true, user: userData };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || 'Authentication with Google failed',
+      code: err?.code,
+    };
+  }
+}
+
+/**
+ * Sign out user from Firebase Auth
+ */
+export async function logOutFirebaseUser() {
+  try {
+    await signOut(auth);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err };
+  }
+}
+
+/**
+ * Subscribe to Firebase Auth state updates
+ */
+export function subscribeToAuthChanges(callback: (user: any | null) => void) {
+  return onAuthStateChanged(auth, callback);
+}
 
 /**
  * Sync User to Firestore.
@@ -73,7 +240,6 @@ export async function syncUserToFirestore(user: {
     );
     return { success: true, guestMode: false };
   } catch (error) {
-    console.warn('Firestore user sync notice:', error);
     return { success: false, error };
   }
 }
@@ -110,15 +276,85 @@ export async function recordFeedbackToFirestore(feedbackData: {
         message: feedbackData.message,
         draftTitle: feedbackData.draftTitle || 'Untitled Draft',
         reportedAt: serverTimestamp(),
-        developerNotificationRecipient: 'ebee6122007@gmail.com',
-        severity: 'critical_or_normal',
+        severity: 'normal',
+        status: 'new',
         resolved: false,
       });
     }
 
     return { success: true, docId: docRef.id };
   } catch (error) {
-    console.warn('Firestore feedback record notice:', error);
     return { success: false, error };
   }
 }
+
+/**
+ * Update the review or resolution status of a feedback item in Firestore
+ */
+export async function updateFeedbackStatusInFirestore(
+  feedbackId: string,
+  status: 'new' | 'reviewed' | 'resolved',
+  isBugReport = false
+) {
+  try {
+    const colName = isBugReport ? COLLECTIONS.BUG_REPORTS : COLLECTIONS.FEEDBACK;
+    const docRef = doc(db, colName, feedbackId);
+    await setDoc(docRef, { status, resolved: status === 'resolved', updatedAt: serverTimestamp() }, { merge: true });
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err };
+  }
+}
+
+/**
+ * Execute or trigger the automated 30-day draft archival job.
+ * Optimizes Firestore active document limits and maintains sub-100ms dashboard speeds.
+ */
+export async function triggerDraftArchivalJob(): Promise<{
+  success: boolean;
+  message?: string;
+  report?: any;
+  error?: any;
+}> {
+  try {
+    const res = await fetch('/api/admin/archive-inactive-drafts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await res.json();
+    return data;
+  } catch (error) {
+    return { success: false, error };
+  }
+}
+
+/**
+ * Fetch archived drafts from Firestore.
+ */
+export async function fetchArchivedDraftsFromFirestore() {
+  try {
+    const snap = await getDocs(collection(db, COLLECTIONS.ARCHIVED_DRAFTS));
+    const archivedDrafts = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    return { success: true, count: archivedDrafts.length, drafts: archivedDrafts };
+  } catch (error) {
+    return { success: false, count: 0, drafts: [], error };
+  }
+}
+
+/**
+ * Restore an archived draft back into active drafts.
+ */
+export async function restoreArchivedDraft(draftId: string, draftData: any) {
+  try {
+    const activeRef = doc(db, COLLECTIONS.DRAFTS, draftId);
+    await setDoc(activeRef, {
+      ...draftData,
+      updatedAt: new Date().toISOString(),
+      restoredAt: serverTimestamp(),
+    });
+    return { success: true };
+  } catch (error) {
+    return { success: false, error };
+  }
+}
+

@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with Socratic XP, level, and dialectic streak",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "xp": { "type": "number" },
+        "level": { "type": "string" },
+        "streak": { "type": "number" },
+        "lastActive": { "type": "string" }
+      },
+      "required": ["uid", "email"]
+    },
+    "AppHealthMetric": {
+      "title": "AppHealthMetric",
+      "description": "Aggregated usage metrics for monitoring 50 concurrent users and API health",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string" },
+        "activeUsers": { "type": "number" },
+        "totalInquiries": { "type": "number" },
+        "apiSuccessRate": { "type": "number" },
+        "avgLatencyMs": { "type": "number" },
+        "quotaStatus": { "type": "string" },
+        "reportedBy": { "type": "string" }
+      },
+      "required": ["timestamp", "activeUsers", "apiSuccessRate"]
+    },
+    "Feedback": {
+      "title": "Feedback",
+      "description": "Feedback and bug reports submitted by users",
+      "type": "object",
+      "properties": {
+        "rating": { "type": "number" },
+        "type": { "type": "string" },
+        "message": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "draftTitle": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["type", "message"]
+    },
+    "Draft": {
+      "title": "Draft",
+      "description": "Manuscript draft",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "wordCount": { "type": "number" },
+        "userId": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "content"]
+    },
+    "ArchivedDraft": {
+      "title": "ArchivedDraft",
+      "description": "Draft archived by automated 30-day cloud function to optimize Firestore document limits",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "wordCount": { "type": "number" },
+        "userId": { "type": "string" },
+        "archivedAt": { "type": "string" },
+        "archiveReason": { "type": "string" },
+        "originalUpdatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "archivedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles"
+    },
+    "/app_health/{metricId}": {
+      "schema": "AppHealthMetric",
+      "description": "Aggregated app health and 50-user workload metrics"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": "Feedback",
+      "description": "User feedback items"
+    },
+    "/bug_reports/{reportId}": {
+      "schema": "Feedback",
+      "description": "Bug report logs"
+    },
+    "/drafts/{draftId}": {
+      "schema": "Draft",
+      "description": "User manuscript drafts"
+    },
+    "/archived_drafts/{draftId}": {
+      "schema": "ArchivedDraft",
+      "description": "Archived inactive user drafts older than 30 days"
+    }
+  }
+}

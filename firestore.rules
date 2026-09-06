@@ -6,6 +6,11 @@ service cloud.firestore {
       allow read, write: if true;
     }
     
+    // App Health & Telemetry metrics for 50-user monitoring
+    match /app_health/{metricId} {
+      allow read, write: if true;
+    }
+    
     // Feedback collection: allow anyone to submit feedback and read back
     match /feedback/{feedbackId} {
       allow read, create: if true;
@@ -20,6 +25,11 @@ service cloud.firestore {
     
     // Drafts collection
     match /drafts/{draftId} {
+      allow read, write: if true;
+    }
+
+    // Archived Drafts collection (managed by 30-day automated Cloud Function)
+    match /archived_drafts/{draftId} {
       allow read, write: if true;
     }
   }

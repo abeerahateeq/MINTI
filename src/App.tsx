@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   PersonaMode,
@@ -25,8 +25,12 @@ import { ImportModal } from './components/ImportModal';
 import { GoogleAuthModal } from './components/GoogleAuthModal';
 import { MilestoneCelebrationModal } from './components/MilestoneCelebrationModal';
 import { OceanicEasterEgg } from './components/OceanicEasterEgg';
+import { ProductTourModal } from './components/ProductTourModal';
+import { AppHealthModal } from './components/AppHealthModal';
+import { ProductHuntModal } from './components/ProductHuntModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingPage } from './components/LandingPage';
-import { syncUserToFirestore } from './lib/firebase';
+import { syncUserToFirestore, recordFeedbackToFirestore } from './lib/firebase';
 import {
   Sparkles,
   CheckCircle2,
@@ -39,9 +43,31 @@ import {
   FlaskConical,
   GraduationCap,
   FileCheck,
+  ArrowRight,
+  X,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { translations } from './lib/translations';
+import {
+  initGA4,
+  trackPageView,
+  trackWritingEditorOpened,
+  trackDocumentCreated,
+  trackDocumentImported,
+  trackAiAnalysisRequested,
+  trackAiSuggestionGenerated,
+  trackAiSuggestionAccepted,
+  trackAiSuggestionRejected,
+  trackIssueDetected,
+  trackCriticalThinkingInteraction,
+  trackThesisDefenseConfirmed,
+  trackLogin,
+  trackMainFeatureUsed,
+} from './lib/analytics';
+import {
+  detectDocumentLanguage,
+  runMultiStageWritingPipeline,
+} from './lib/writingEngine';
 
 const DEFAULT_PROFILE: UserProfile = {
   uid: 'usr-guest-scholar',
@@ -79,28 +105,8 @@ const INITIAL_DRAFTS: Draft[] = [
   },
 ];
 
-const INITIAL_CONTRIBUTION_LOGS: AIContributionLogItem[] = [
-  {
-    id: 'log-1',
-    date: 'Today, 10:30 AM',
-    actionType: 'argument_challenge',
-    title: 'Causal link vs. Overdependence qualification',
-    description: 'Distinguished direct cognitive harm from passive over-reliance in research workflows.',
-    status: 'defended',
-    category: 'Argument Challenge',
-  },
-  {
-    id: 'log-2',
-    date: 'Yesterday, 3:15 PM',
-    actionType: 'grammar_improvement',
-    title: 'Academic qualification and tone refinement',
-    description: 'Adjusted sweeping absolute assertions ("proves") to measured academic qualification.',
-    status: 'accepted',
-    originalText: 'This proves AI should not be used in education.',
-    suggestedText: 'This suggests that AI adoption requires structured critical-thinking boundaries.',
-    category: 'Language Polish',
-  },
-];
+// Clean baseline - no pre-seeded test logs polluting new documents
+const INITIAL_CONTRIBUTION_LOGS: AIContributionLogItem[] = [];
 
 export default function App() {
   // Navigation View: 'landing' (default) | 'workspace'
@@ -215,6 +221,12 @@ export default function App() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isGoogleAuthModalOpen, setIsGoogleAuthModalOpen] = useState(false);
+  const [isTourModalOpen, setIsTourModalOpen] = useState(false);
+  const [isAppHealthModalOpen, setIsAppHealthModalOpen] = useState(false);
+  const [isProductHuntModalOpen, setIsProductHuntModalOpen] = useState(false);
+  const [showProductHuntBanner, setShowProductHuntBanner] = useState(() => {
+    return localStorage.getItem('minti_ph_banner_dismissed') !== 'true';
+  });
   const [milestoneCelebration, setMilestoneCelebration] = useState<{
     isOpen: boolean;
     level: string;
@@ -224,6 +236,27 @@ export default function App() {
     milestoneDescription: string;
     badgeIcon?: 'award' | 'brain' | 'shield' | 'flame';
   } | null>(null);
+
+  // Auto-launch product tour on initial visit
+  useEffect(() => {
+    const tourDone = localStorage.getItem('tc_tour_completed');
+    if (!tourDone) {
+      const timer = setTimeout(() => {
+        setIsTourModalOpen(true);
+      }, 700);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  // Google Analytics 4 (GA4) Tracking Initialization & Page View Tracking
+  useEffect(() => {
+    initGA4();
+    trackPageView(currentView === 'landing' ? 'MINTI Landing Page' : 'MINTI Workspace');
+  }, []);
+
+  useEffect(() => {
+    trackPageView(currentView === 'landing' ? 'MINTI Landing Page' : 'MINTI Workspace');
+  }, [currentView]);
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState<{ text: string; xp?: number } | null>(null);
@@ -264,6 +297,12 @@ export default function App() {
 
   const currentDraft = drafts.find((d) => d.id === currentDraftId) || drafts[0];
 
+  // Isolated Contribution Logs for active document (Zero Cross-Session Bleeding)
+  const currentDraftLogs = useMemo(
+    () => contributionLogs.filter((log) => log.draftId === currentDraftId),
+    [contributionLogs, currentDraftId]
+  );
+
   // Frustration Engine Check
   const isRescueMode =
     frustrationSignals.direct_answer_requests >= 2 ||
@@ -276,14 +315,65 @@ export default function App() {
     }
   }, [isRescueMode, currentMode]);
 
-  // Contribution Log Helper
+  // Contribution Log Helper (Explicitly tagged with current draftId)
   const addContributionLog = (item: Omit<AIContributionLogItem, 'id' | 'date'>) => {
     const newLog: AIContributionLogItem = {
       ...item,
       id: `log-${Date.now()}`,
+      draftId: item.draftId || currentDraftId,
       date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
     setContributionLogs((prev) => [newLog, ...prev]);
+  };
+
+  // Helper to integrate reasoning bridges directly into the manuscript
+  const handleIntegrateBridge = (bridgeText: string) => {
+    if (!bridgeText || !currentDraft) return;
+    trackCriticalThinkingInteraction({ action: 'integrate_bridge' });
+    trackMainFeatureUsed('integrate_bridge');
+    const cleanBridge = bridgeText.trim().replace(/^["“]|["”]$/g, '');
+    const updatedContent = currentDraft.content.trim()
+      ? `${currentDraft.content.trim()}\n\n${cleanBridge}`
+      : cleanBridge;
+
+    handleUpdateDraft({ content: updatedContent });
+
+    addContributionLog({
+      draftId: currentDraftId,
+      actionType: 'socratic_inquiry',
+      title: 'Integrated Socratic Reasoning Bridge',
+      description: `Integrated bridge: "${cleanBridge.slice(0, 80)}${cleanBridge.length > 80 ? '...' : ''}"`,
+      status: 'accepted',
+      category: 'Socratic Inquiry',
+    });
+
+    if (activeCheckpoint) {
+      setActiveCheckpoint((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'resolved',
+            }
+          : null
+      );
+    }
+    setHelpLadderData(null);
+    awardXP(20, 'Integrated Reasoning Bridge');
+    showToast(
+      language === 'es'
+        ? 'Puente de razonamiento integrado en tu borrador'
+        : 'Reasoning bridge integrated into your manuscript',
+      20
+    );
+    try {
+      confetti({ particleCount: 35, spread: 55, origin: { y: 0.6 } });
+    } catch {}
+  };
+
+  // Explicit Purge of Current Document Logs
+  const handlePurgeCurrentDocumentLogs = () => {
+    setContributionLogs((prev) => prev.filter((l) => l.draftId && l.draftId !== currentDraftId));
+    showToast(language === 'es' ? 'Historial del documento actual depurado' : 'Active document logs purged');
   };
 
   // Award XP helper
@@ -374,6 +464,8 @@ export default function App() {
 
   // Create new draft
   const handleCreateDraft = () => {
+    trackDocumentCreated('new_scholar_draft');
+    trackMainFeatureUsed('create_document');
     const newDraft: Draft = {
       id: `draft-${Date.now()}`,
       title: language === 'es' ? 'Nuevo Manuscrito' : 'New Manuscript Draft',
@@ -403,6 +495,8 @@ export default function App() {
 
   // Import document handler
   const handleImportDocument = (title: string, content: string, asNewDraft: boolean) => {
+    trackDocumentImported(asNewDraft ? 'new_draft' : 'merge_current');
+    trackMainFeatureUsed('import_document');
     if (asNewDraft) {
       const newDraft: Draft = {
         id: `draft-${Date.now()}`,
@@ -428,6 +522,7 @@ export default function App() {
 
   // Google Sign In handler
   const handleGoogleSignIn = (account: { displayName: string; email: string; avatarUrl?: string }) => {
+    trackLogin('google');
     const updated = {
       ...profile,
       uid: `usr-google-${Date.now()}`,
@@ -446,6 +541,7 @@ export default function App() {
 
   // Guest handler
   const handleContinueAsGuest = () => {
+    trackLogin('session_restore');
     const guestProfile = {
       ...DEFAULT_PROFILE,
       uid: 'usr-guest-scholar',
@@ -480,17 +576,52 @@ export default function App() {
     showToast('Feedback submitted & tracked in profile!', 10);
   };
 
-  const handleQuickFeedback = (feedback: Omit<FeedbackItem, 'id' | 'createdAt'>) => {
+  const handleQuickFeedback = async (feedback: Omit<FeedbackItem, 'id' | 'createdAt'>) => {
+    const feedbackId = `fb-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const newFeedback: FeedbackItem = {
       ...feedback,
-      id: `fb-${Date.now()}`,
+      id: feedbackId,
       createdAt: new Date().toISOString(),
-      userEmail: profile.email,
+      userEmail: profile.email || 'guest@thinkingcopilot.app',
       status: 'submitted',
     };
     setFeedbackHistory((prev) => [newFeedback, ...prev]);
+
+    // Persist to localStorage
+    try {
+      const stored = localStorage.getItem('tc_feedback_history');
+      const list = stored ? JSON.parse(stored) : [];
+      localStorage.setItem('tc_feedback_history', JSON.stringify([newFeedback, ...list]));
+    } catch {}
+
+    // Persist to Firestore
+    recordFeedbackToFirestore({
+      id: feedbackId,
+      rating: feedback.rating,
+      type: feedback.type,
+      message: feedback.message,
+      userEmail: profile.email,
+      draftTitle: feedback.draftTitle || currentDraft.title,
+    }).catch(() => {});
+
+    // Sync to backend
+    fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: feedbackId,
+        rating: feedback.rating,
+        type: feedback.type,
+        message: feedback.message,
+        userEmail: profile.email || 'guest@thinkingcopilot.app',
+        draftTitle: feedback.draftTitle || currentDraft.title,
+        status: 'new',
+        createdAt: newFeedback.createdAt,
+      }),
+    }).catch(() => {});
+
     awardXP(15, 'Contributed Scholar Feedback');
-    showToast('Feedback recorded! +15 Thinking XP', 15);
+    showToast('Feedback recorded & archived! +15 Thinking XP', 15);
   };
 
   const handleDeleteFeedbackItem = (id: string) => {
@@ -503,21 +634,50 @@ export default function App() {
     showToast('Feedback history cleared');
   };
 
-  // 1. Trigger Think Check / Interrogate Premise
+  // 1. Trigger Think Check / Interrogate Premise with Multi-Stage Pipeline:
+  // Language Detection -> Deterministic Checks -> Contextual AI Analysis -> Confidence Filtering
   const handleAnalyze = async () => {
     if (!currentDraft.content.trim()) return;
 
     setIsAnalyzing(true);
     setHelpLadderData(null);
+
+    const rawText = currentDraft.content;
+
+    // Multi-stage Stage 1: Fast deterministic language detection
+    const langDetection = detectDocumentLanguage(
+      rawText,
+      language
+    );
+    const targetLang = langDetection.detected_language;
+
+    // GA4 Analytics: Track AI Analysis Request with word count range
+    const wordCount = rawText.trim().split(/\s+/).filter(Boolean).length;
+    const wordCountRange =
+      wordCount < 50
+        ? '<50'
+        : wordCount < 150
+        ? '50-150'
+        : wordCount < 500
+        ? '150-500'
+        : '500+';
+
+    trackAiAnalysisRequested({
+      workMode,
+      language: targetLang,
+      wordCountRange,
+    });
+    trackMainFeatureUsed('socratic_ai_analyze');
+
     try {
       const resp = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: currentDraft.content,
+          text: rawText,
           context: currentDraft.title,
           frustration_signals: frustrationSignals,
-          language,
+          language: targetLang,
           work_mode: workMode,
           minti_mode: isMintiModeActive,
         }),
@@ -525,6 +685,69 @@ export default function App() {
       const data = await resp.json();
 
       if (data.status === 'success') {
+        // Multi-stage Stage 4: Confidence Filtering
+        // Confidence < 0.70 ignored, 0.70–0.89 'possible_issue', >= 0.90 'direct_correction'
+        let incomingIssues: any[] = [];
+        if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+          incomingIssues = data.suggestions;
+        } else if (Array.isArray(data.issues) && data.issues.length > 0) {
+          incomingIssues = data.issues;
+        } else {
+          // Client-side deterministic pipeline fallback
+          const pipelineResult = runMultiStageWritingPipeline(rawText, {
+            languageContext: targetLang,
+          });
+          incomingIssues = pipelineResult.issues.map((iss) => ({
+            id: iss.id,
+            original: iss.original,
+            replacement: iss.replacement,
+            reason: iss.explanation,
+            category: iss.category,
+            confidence: iss.confidence,
+            confidenceTier: iss.confidenceTier,
+          }));
+        }
+
+        const filteredSuggestions: WritingSuggestion[] = incomingIssues
+          .filter((sug: any) => (sug.confidence ?? 0.85) >= 0.70)
+          .map((sug: any) => {
+            const conf = sug.confidence ?? 0.85;
+            const confidenceTier =
+              sug.confidenceTier ||
+              (conf >= 0.90 ? 'direct_correction' : 'possible_issue');
+            return {
+              id:
+                sug.id ||
+                `sug-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              original: sug.original,
+              replacement: sug.replacement,
+              reason:
+                sug.reason ||
+                sug.explanation ||
+                'Linguistic & stylistic refinement',
+              category: sug.category || 'grammar',
+              confidence: conf,
+              confidenceTier,
+            };
+          });
+
+        if (filteredSuggestions.length > 0) {
+          setSuggestions(filteredSuggestions);
+          trackAiSuggestionGenerated({
+            category: filteredSuggestions[0].category,
+            confidenceTier: filteredSuggestions[0].confidenceTier,
+            count: filteredSuggestions.length,
+          });
+          filteredSuggestions.forEach((sug) => {
+            trackIssueDetected({
+              category: sug.category,
+              severity:
+                sug.confidenceTier === 'direct_correction' ? 'high' : 'medium',
+              confidenceTier: sug.confidenceTier,
+            });
+          });
+        }
+
         const newCheckpoint: SocraticCheckpoint = {
           id: `chk-${Date.now()}`,
           status: data.issue_type === 'none' ? 'resolved' : 'active',
@@ -555,9 +778,26 @@ export default function App() {
           } catch (e) {}
         }
       }
-    } catch (err) {
-      console.error('Analyze failed:', err);
-      showToast('Engine took too long. Retrying...');
+    } catch {
+      // Graceful client-side fallback preserving UTF-8 integrity and confidence filtering
+      const pipelineResult = runMultiStageWritingPipeline(rawText, {
+        languageContext: targetLang,
+      });
+      const filtered: WritingSuggestion[] = pipelineResult.issues
+        .filter((i) => i.confidence >= 0.70)
+        .map((i) => ({
+          id: i.id,
+          original: i.original,
+          replacement: i.replacement,
+          reason: i.explanation,
+          category: i.category as any,
+          confidence: i.confidence,
+          confidenceTier: i.confidenceTier,
+        }));
+      if (filtered.length > 0) {
+        setSuggestions(filtered);
+      }
+      showToast('Engine running offline pipeline fallback.');
     } finally {
       setIsAnalyzing(false);
     }
@@ -567,7 +807,27 @@ export default function App() {
   const handleRespondToCheckpoint = async (answer: string) => {
     if (!activeCheckpoint) return;
 
+    // Check if the user is accepting a constructive support bridge
+    if (
+      activeCheckpoint.question_stage === 'constructive_support' ||
+      answer.toLowerCase().includes('integrate') ||
+      answer.toLowerCase().includes('integrar')
+    ) {
+      if (answer.toLowerCase().includes('integrate') || answer.toLowerCase().includes('integrar')) {
+        const quoteMatch = activeCheckpoint.question.match(/["“](.+?)["”]/);
+        const bridgeText = quoteMatch ? quoteMatch[1] : activeCheckpoint.question.replace(/^Suggested reasoning bridge:\s*/i, '');
+        handleIntegrateBridge(bridgeText);
+        return;
+      }
+    }
+
     setIsProcessingStep(true);
+    trackCriticalThinkingInteraction({
+      stage: activeCheckpoint.question_stage,
+      action: 'respond',
+      issueType: activeCheckpoint.issue_type,
+    });
+    trackMainFeatureUsed('socratic_dialogue');
     try {
       const currentHistory = [
         ...activeCheckpoint.history,
@@ -641,8 +901,8 @@ export default function App() {
         setCurrentMode(isRescueMode ? 'rescue' : data.mode || 'curious');
         awardXP(data.xp_awarded || 15, `Clarified ${data.question_stage}`);
       }
-    } catch (err) {
-      console.error('Checkpoint progression failed:', err);
+    } catch {
+      // Step progression handled gracefully
     } finally {
       setIsProcessingStep(false);
       setHelpLadderData(null);
@@ -651,6 +911,11 @@ export default function App() {
 
   // 3. Skip Checkpoint
   const handleSkipCheckpoint = () => {
+    trackCriticalThinkingInteraction({
+      stage: activeCheckpoint?.question_stage || 'clarify',
+      action: 'skip',
+      issueType: activeCheckpoint?.issue_type || 'none',
+    });
     setFrustrationSignals((prev) => ({
       ...prev,
       skip_count: prev.skip_count + 1,
@@ -675,6 +940,12 @@ export default function App() {
   const handleRequestHelpLadder = async (stage: HelpStage) => {
     if (!activeCheckpoint) return;
 
+    trackCriticalThinkingInteraction({
+      stage: `help_ladder_${stage}`,
+      action: 'help_ladder',
+      issueType: activeCheckpoint.issue_type,
+    });
+
     setFrustrationSignals((prev) => ({
       ...prev,
       stuck_count: prev.stuck_count + 1,
@@ -697,8 +968,8 @@ export default function App() {
       });
       const data = await resp.json();
       setHelpLadderData(data);
-    } catch (err) {
-      console.error('Help ladder request failed:', err);
+    } catch {
+      // Help ladder error handled gracefully
     }
   };
 
@@ -706,6 +977,7 @@ export default function App() {
   const handleImprove = async () => {
     if (!currentDraft.content.trim()) return;
 
+    trackMainFeatureUsed('language_improve');
     setIsImproving(true);
     try {
       const resp = await fetch('/api/improve', {
@@ -723,8 +995,8 @@ export default function App() {
         setActiveTab('language');
         showToast(`Found ${data.suggestions?.length || 0} language suggestions`);
       }
-    } catch (err) {
-      console.error('Improve failed:', err);
+    } catch {
+      // Improve handled gracefully
     } finally {
       setIsImproving(false);
     }
@@ -732,6 +1004,12 @@ export default function App() {
 
   // Apply single suggestion
   const handleApplySuggestion = (suggestion: WritingSuggestion) => {
+    trackAiSuggestionAccepted(
+      suggestion.category,
+      (suggestion as any).confidenceTier || 'direct_correction'
+    );
+    trackMainFeatureUsed('apply_suggestion');
+
     const updated = currentDraft.content.replace(suggestion.original, suggestion.replacement);
     handleUpdateDraft({ content: updated });
     setSuggestions((prev) => prev.filter((s) => s.id !== suggestion.id));
@@ -754,6 +1032,10 @@ export default function App() {
   const handleDismissSuggestion = (id: string) => {
     const sug = suggestions.find((s) => s.id === id);
     if (sug) {
+      trackAiSuggestionRejected(
+        sug.category,
+        (sug as any).confidenceTier || 'possible_issue'
+      );
       addContributionLog({
         actionType: 'grammar_improvement',
         title: `Rejected ${sug.category} suggestion`,
@@ -771,6 +1053,8 @@ export default function App() {
   const handleDefenseCheck = async () => {
     if (!currentDraft.content.trim()) return;
 
+    trackCriticalThinkingInteraction({ action: 'defend' });
+    trackMainFeatureUsed('author_defense_check');
     setIsDefenseModalOpen(true);
     setIsDefenseLoading(true);
     try {
@@ -786,14 +1070,16 @@ export default function App() {
       });
       const data = await resp.json();
       setDefenseData(data);
-    } catch (err) {
-      console.error('Defense check failed:', err);
+    } catch {
+      // Defense check handled gracefully
     } finally {
       setIsDefenseLoading(false);
     }
   };
 
   const handleConfirmDefense = (choice: 'agree' | 'mostly' | 'disagree', clarification?: string) => {
+    trackCriticalThinkingInteraction({ action: 'defend' });
+    trackThesisDefenseConfirmed({ choice, stage: 'author_defense' });
     addContributionLog({
       actionType: 'thesis_defense',
       title: `Thesis Defense Check (${choice.toUpperCase()})`,
@@ -844,10 +1130,14 @@ export default function App() {
     return (
       <>
         <LandingPage
-          onStartWriting={() => setCurrentView('workspace')}
+          onStartWriting={() => {
+            trackWritingEditorOpened('landing_cta');
+            setCurrentView('workspace');
+          }}
           onOpenGoogleAuth={() => setIsGoogleAuthModalOpen(true)}
           onContinueAsGuest={() => {
             handleContinueAsGuest();
+            trackWritingEditorOpened('guest_cta');
             setCurrentView('workspace');
           }}
           onOpenFeedback={() => setIsFeedbackModalOpen(true)}
@@ -864,10 +1154,12 @@ export default function App() {
           currentProfile={profile}
           onSignInWithGoogle={(acc) => {
             handleGoogleSignIn(acc);
+            trackWritingEditorOpened('google_auth');
             setCurrentView('workspace');
           }}
           onContinueAsGuest={() => {
             handleContinueAsGuest();
+            trackWritingEditorOpened('guest_auth_modal');
             setCurrentView('workspace');
           }}
         />
@@ -910,6 +1202,8 @@ export default function App() {
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onOpenImport={() => setIsImportModalOpen(true)}
         onOpenGoogleAuth={() => setIsGoogleAuthModalOpen(true)}
+        onOpenTour={() => setIsTourModalOpen(true)}
+        onOpenAppHealth={() => setIsAppHealthModalOpen(true)}
         onNavigateHome={() => setCurrentView('landing')}
         isAnalyzing={isAnalyzing}
         language={language}
@@ -919,53 +1213,107 @@ export default function App() {
         isMintiModeActive={isMintiModeActive}
         onToggleMintiMode={() => setIsMintiModeActive((prev) => !prev)}
         onTriggerOceanicDive={() => setIsOceanicEasterEggOpen(true)}
+        onOpenProductHunt={() => setIsProductHuntModalOpen(true)}
       />
 
       {/* Main Bento Grid Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
+        {/* Workspace Product Hunt Launch Banner */}
+        {showProductHuntBanner && (
+          <div
+            id="workspace-product-hunt-banner"
+            className="bg-[#FFFFFF] border border-[#CBD5E1] rounded-2xl p-3.5 sm:p-4 shadow-vintage-xs flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-xl bg-[#FF6154] text-[#FFFFFF] text-scale-xs font-mono font-bold flex items-center justify-center shadow-vintage-2xs">
+                P
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-scale-xs font-serif-display font-bold text-[#0F172A]">
+                    MINTI is officially launching on Product Hunt!
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#FF6154]/10 text-[#FF6154] text-scale-3xs font-mono font-bold">
+                    🚀 Launch
+                  </span>
+                </div>
+                <p className="text-scale-3xs text-[#64748B] font-serif-body mt-0.5">
+                  Check out the community launch, share your thoughts, and help support Socratic inquiry.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsProductHuntModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-[#FF6154] hover:bg-[#E04D40] text-[#FFFFFF] text-scale-xs font-semibold transition-colors cursor-pointer shadow-vintage-2xs flex items-center gap-1.5"
+              >
+                <span>View Launch Embed</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => {
+                  setShowProductHuntBanner(false);
+                  localStorage.setItem('minti_ph_banner_dismissed', 'true');
+                }}
+                className="p-1 text-[#94A3B8] hover:text-[#0F172A] rounded-md transition-colors cursor-pointer"
+                title="Dismiss launch banner"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Primary Bento Row: Writing Workspace & Socratic Copilot */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch min-h-[580px]">
           {/* Bento Card 1: Writing Workspace (7 cols) */}
           <section className="lg:col-span-7 flex flex-col h-full min-h-[520px]">
-            <WritingWorkspace
-              draft={currentDraft}
-              onUpdateDraft={handleUpdateDraft}
-              onAnalyze={handleAnalyze}
-              onImprove={handleImprove}
-              onDefenseCheck={handleDefenseCheck}
-              onExport={() => setIsExportModalOpen(true)}
-              onOpenImport={() => setIsImportModalOpen(true)}
-              isAnalyzing={isAnalyzing}
-              isImproving={isImproving}
-              hasUnanalyzedChanges={hasUnanalyzedChanges}
-              language={language}
-              workMode={workMode}
-            />
+            <ErrorBoundary fallbackTitle="Manuscript Editor Recovery">
+              <WritingWorkspace
+                draft={currentDraft}
+                onUpdateDraft={handleUpdateDraft}
+                onAnalyze={handleAnalyze}
+                onImprove={handleImprove}
+                onDefenseCheck={handleDefenseCheck}
+                onExport={() => setIsExportModalOpen(true)}
+                onOpenImport={() => setIsImportModalOpen(true)}
+                onCreateNewDraft={handleCreateDraft}
+                onOpenTour={() => setIsTourModalOpen(true)}
+                isAnalyzing={isAnalyzing}
+                isImproving={isImproving}
+                hasUnanalyzedChanges={hasUnanalyzedChanges}
+                language={language}
+                workMode={workMode}
+              />
+            </ErrorBoundary>
           </section>
 
           {/* Bento Card 2: Socratic Copilot Panel & Minti (5 cols) */}
           <aside className="lg:col-span-5 flex flex-col h-full min-h-[520px]">
-            <CopilotPanel
-              currentMode={currentMode}
-              activeCheckpoint={activeCheckpoint}
-              suggestions={suggestions}
-              contributionLogs={contributionLogs}
-              onRespondToCheckpoint={handleRespondToCheckpoint}
-              onSkipCheckpoint={handleSkipCheckpoint}
-              onRequestHelpLadder={handleRequestHelpLadder}
-              helpLadderData={helpLadderData}
-              onApplySuggestion={handleApplySuggestion}
-              onDismissSuggestion={handleDismissSuggestion}
-              isAnalyzing={isAnalyzing}
-              isProcessingStep={isProcessingStep}
-              onTriggerAnalyze={handleAnalyze}
-              isRescueMode={isRescueMode}
-              activeTab={activeTab}
-              setActiveTab={setActiveTab}
-              language={language}
-              workMode={workMode}
-              onToggleWorkMode={setWorkMode}
-            />
+            <ErrorBoundary fallbackTitle="Socratic Copilot Panel Recovery">
+              <CopilotPanel
+                currentMode={currentMode}
+                activeCheckpoint={activeCheckpoint}
+                suggestions={suggestions}
+                contributionLogs={currentDraftLogs}
+                onRespondToCheckpoint={handleRespondToCheckpoint}
+                onSkipCheckpoint={handleSkipCheckpoint}
+                onRequestHelpLadder={handleRequestHelpLadder}
+                helpLadderData={helpLadderData}
+                onApplySuggestion={handleApplySuggestion}
+                onDismissSuggestion={handleDismissSuggestion}
+                isAnalyzing={isAnalyzing}
+                isProcessingStep={isProcessingStep}
+                onTriggerAnalyze={handleAnalyze}
+                isRescueMode={isRescueMode}
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                language={language}
+                workMode={workMode}
+                onToggleWorkMode={setWorkMode}
+                onIntegrateBridge={handleIntegrateBridge}
+              />
+            </ErrorBoundary>
           </aside>
         </div>
 
@@ -1064,7 +1412,7 @@ export default function App() {
                   {language === 'es' ? 'Divulgación Académica' : 'Academic Disclosure'}
                 </span>
                 <span className="text-scale-3xs font-mono font-semibold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#0F172A] border border-[#CBD5E1]">
-                  {contributionLogs.length} Events
+                  {currentDraftLogs.length} Events
                 </span>
               </div>
 
@@ -1147,9 +1495,10 @@ export default function App() {
         defenseData={defenseData}
         checkpoint={activeCheckpoint}
         xpEarned={profile.xp}
-        contributionLogs={contributionLogs}
+        contributionLogs={currentDraftLogs}
         language={language}
         workMode={workMode}
+        userEmail={profile.email}
       />
 
       <FeedbackModal
@@ -1177,8 +1526,16 @@ export default function App() {
         onClearFeedbackHistory={handleClearFeedbackHistory}
         onOpenGoogleAuth={() => setIsGoogleAuthModalOpen(true)}
         onOpenFeedbackModal={() => setIsFeedbackModalOpen(true)}
+        onOpenAppHealth={() => setIsAppHealthModalOpen(true)}
         language={language}
         onToggleLanguage={setLanguage}
+      />
+
+      <AppHealthModal
+        isOpen={isAppHealthModalOpen}
+        onClose={() => setIsAppHealthModalOpen(false)}
+        profile={profile}
+        language={language}
       />
 
       {milestoneCelebration && (
@@ -1195,10 +1552,27 @@ export default function App() {
         />
       )}
 
+      {/* Product Onboarding Tour Modal */}
+      <ProductTourModal
+        isOpen={isTourModalOpen}
+        onClose={() => {
+          setIsTourModalOpen(false);
+          localStorage.setItem('tc_tour_completed', 'true');
+        }}
+        language={language}
+        workMode={workMode}
+      />
+
       {/* Oceanic Easter Egg */}
       <OceanicEasterEgg
         isOpen={isOceanicEasterEggOpen}
         onClose={() => setIsOceanicEasterEggOpen(false)}
+      />
+
+      {/* Product Hunt Launch Modal */}
+      <ProductHuntModal
+        isOpen={isProductHuntModalOpen}
+        onClose={() => setIsProductHuntModalOpen(false)}
       />
     </div>
   );

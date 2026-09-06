@@ -23,11 +23,13 @@ import {
   FlaskConical,
   Waves,
   Compass,
+  Activity,
 } from 'lucide-react';
 import { PersonaMode, Draft, UserProfile, LanguageMode, WorkMode } from '../types';
 import { MintiAvatar } from './MintiAvatar';
 import { MinimalistEmptyState } from './MinimalistEmptyState';
 import { translations } from '../lib/translations';
+import { isUserAdmin } from '../lib/firebase';
 
 interface HeaderProps {
   currentMode: PersonaMode;
@@ -41,6 +43,8 @@ interface HeaderProps {
   onOpenProfile: () => void;
   onOpenImport: () => void;
   onOpenGoogleAuth: () => void;
+  onOpenTour?: () => void;
+  onOpenAppHealth?: () => void;
   onNavigateHome: () => void;
   isAnalyzing: boolean;
   language: LanguageMode;
@@ -50,6 +54,7 @@ interface HeaderProps {
   isMintiModeActive?: boolean;
   onToggleMintiMode?: () => void;
   onTriggerOceanicDive?: () => void;
+  onOpenProductHunt?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -64,6 +69,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProfile,
   onOpenImport,
   onOpenGoogleAuth,
+  onOpenTour,
+  onOpenAppHealth,
   onNavigateHome,
   isAnalyzing,
   language,
@@ -73,6 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
   isMintiModeActive = true,
   onToggleMintiMode,
   onTriggerOceanicDive,
+  onOpenProductHunt,
 }) => {
   const [draftMenuOpen, setDraftMenuOpen] = useState(false);
   const t = translations[language];
@@ -150,100 +158,113 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="text-[#CBD5E1] hidden xs:inline">/</span>
 
           {/* Draft Selector Dropdown */}
-          <div className="relative">
-            <button
-              id="draft-selector-btn"
-              onClick={() => setDraftMenuOpen(!draftMenuOpen)}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-scale-xs font-medium text-[#0F172A] transition-colors shadow-vintage-xs"
-            >
-              <Feather className="w-3.5 h-3.5 text-[#475569]" />
-              <span className="max-w-[90px] sm:max-w-[150px] truncate font-serif-display font-medium">
-                {currentDraft ? currentDraft.title : 'Select Manuscript'}
-              </span>
-              <span className="text-[#94A3B8] text-scale-3xs">▾</span>
-            </button>
-
-            {draftMenuOpen && (
-              <div
-                id="draft-dropdown-menu"
-                className="absolute left-0 mt-1.5 w-72 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] shadow-vintage-md py-1.5 z-50 text-scale-xs"
+          <div className="flex items-center gap-1">
+            <div className="relative">
+              <button
+                id="draft-selector-btn"
+                onClick={() => setDraftMenuOpen(!draftMenuOpen)}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-scale-xs font-medium text-[#0F172A] transition-colors shadow-vintage-xs"
               >
-                <div className="px-3.5 py-2 text-scale-3xs font-mono uppercase tracking-wider text-[#475569] flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                  <span>Manuscripts ({drafts.length})</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        onOpenImport();
-                        setDraftMenuOpen(false);
-                      }}
-                      className="text-[#0F172A] hover:text-[#334155] font-semibold flex items-center gap-0.5 text-scale-3xs cursor-pointer"
-                    >
-                      <UploadCloud className="w-3 h-3" /> import
-                    </button>
-                    <button
-                      id="new-draft-btn"
-                      onClick={() => {
-                        onCreateDraft();
-                        setDraftMenuOpen(false);
-                      }}
-                      className="text-[#0F172A] hover:text-[#334155] font-semibold flex items-center gap-0.5 text-scale-3xs cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" /> new
-                    </button>
-                  </div>
-                </div>
+                <Feather className="w-3.5 h-3.5 text-[#475569]" />
+                <span className="max-w-[90px] sm:max-w-[150px] truncate font-serif-display font-medium">
+                  {currentDraft ? currentDraft.title : 'Select Manuscript'}
+                </span>
+                <span className="text-[#94A3B8] text-scale-3xs">▾</span>
+              </button>
 
-                {drafts.length === 0 ? (
-                  <div className="p-3">
-                    <MinimalistEmptyState
-                      type="drafts"
-                      onAction={() => {
-                        onCreateDraft();
-                        setDraftMenuOpen(false);
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div className="max-h-56 overflow-y-auto divide-y divide-[#F1F5F9]">
-                    {drafts.map((d) => (
-                      <div
-                        key={d.id}
-                        className={`flex items-center justify-between px-3 py-2 hover:bg-[#F8FAFC] transition-colors ${
-                          d.id === currentDraftId
-                            ? 'bg-[#F1F5F9] font-semibold text-[#0F172A]'
-                            : 'text-[#475569]'
-                        }`}
+              {draftMenuOpen && (
+                <div
+                  id="draft-dropdown-menu"
+                  className="absolute left-0 mt-1.5 w-72 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] shadow-vintage-md py-1.5 z-50 text-scale-xs"
+                >
+                  <div className="px-3.5 py-2 text-scale-3xs font-mono uppercase tracking-wider text-[#475569] flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                    <span>Manuscripts ({drafts.length})</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          onOpenImport();
+                          setDraftMenuOpen(false);
+                        }}
+                        className="text-[#0F172A] hover:text-[#334155] font-semibold flex items-center gap-0.5 text-scale-3xs cursor-pointer"
                       >
-                        <button
-                          onClick={() => {
-                            onSelectDraft(d.id);
-                            setDraftMenuOpen(false);
-                          }}
-                          className="flex-1 text-left truncate flex items-center gap-1.5 cursor-pointer"
-                        >
-                          {d.id === currentDraftId && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#0F172A] flex-shrink-0" />
-                          )}
-                          <span className="truncate font-serif-display text-scale-xs">{d.title}</span>
-                        </button>
-                        {drafts.length > 1 && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDeleteDraft(d.id);
-                            }}
-                            title="Delete manuscript"
-                            className="text-[#94A3B8] hover:text-[#8C2D19] p-1 rounded transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                        <UploadCloud className="w-3 h-3" /> import
+                      </button>
+                      <button
+                        id="new-draft-btn"
+                        onClick={() => {
+                          onCreateDraft();
+                          setDraftMenuOpen(false);
+                        }}
+                        className="text-[#0F172A] hover:text-[#334155] font-semibold flex items-center gap-0.5 text-scale-3xs cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" /> new
+                      </button>
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
+
+                  {drafts.length === 0 ? (
+                    <div className="p-3">
+                      <MinimalistEmptyState
+                        type="drafts"
+                        onAction={() => {
+                          onCreateDraft();
+                          setDraftMenuOpen(false);
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="max-h-56 overflow-y-auto divide-y divide-[#F1F5F9]">
+                      {drafts.map((d) => (
+                        <div
+                          key={d.id}
+                          className={`flex items-center justify-between px-3 py-2 hover:bg-[#F8FAFC] transition-colors ${
+                            d.id === currentDraftId
+                              ? 'bg-[#F1F5F9] font-semibold text-[#0F172A]'
+                              : 'text-[#475569]'
+                          }`}
+                        >
+                          <button
+                            onClick={() => {
+                              onSelectDraft(d.id);
+                              setDraftMenuOpen(false);
+                            }}
+                            className="flex-1 text-left truncate flex items-center gap-1.5 cursor-pointer"
+                          >
+                            {d.id === currentDraftId && (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#0F172A] flex-shrink-0" />
+                            )}
+                            <span className="truncate font-serif-display text-scale-xs">{d.title}</span>
+                          </button>
+                          {drafts.length > 1 && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteDraft(d.id);
+                              }}
+                              title="Delete manuscript"
+                              className="text-[#94A3B8] hover:text-[#8C2D19] p-1 rounded transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Direct + New Manuscript Button (Never Hidden) */}
+            <button
+              id="header-direct-new-draft-btn"
+              onClick={onCreateDraft}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs transition-colors cursor-pointer"
+              title="Create a new manuscript draft"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{language === 'es' ? 'Nuevo' : 'New'}</span>
+            </button>
           </div>
 
           {/* Socratic MINTI Mode Toggle Button */}
@@ -383,7 +404,18 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </button>
 
-          {/* Auth State Button */}
+          {/* Auth State Button & Admin Badge */}
+          {isUserAdmin(profile.email) && (
+            <div
+              id="header-admin-badge"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0F172A] border border-[#38BDF8]/50 text-[#38BDF8] text-scale-3xs font-mono font-bold shadow-vintage-xs"
+              title="Verified System Administrator Session"
+            >
+              <ShieldCheck className="w-3 h-3 text-[#38BDF8]" />
+              <span>Admin</span>
+            </div>
+          )}
+
           {isGuest ? (
             <button
               onClick={onOpenGoogleAuth}
@@ -401,6 +433,46 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#0F172A]" />
               <span className="truncate max-w-[90px] font-serif-display">{profile.displayName}</span>
+            </button>
+          )}
+
+          {/* App Health & Capacity Monitor Button (Strictly Restricted to Verified Administrators) */}
+          {isUserAdmin(profile.email) && onOpenAppHealth && (
+            <button
+              id="header-app-health-btn"
+              onClick={onOpenAppHealth}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] border border-[#334155] text-scale-xs font-semibold transition-colors shadow-vintage-xs cursor-pointer font-serif-display group"
+              title="Admin Health & Feedback Telemetry Console"
+            >
+              <Activity className="w-3.5 h-3.5 text-[#38BDF8] group-hover:animate-pulse" />
+              <span className="hidden xl:inline">App Health</span>
+            </button>
+          )}
+
+          {/* Product Hunt Launch Button */}
+          {onOpenProductHunt && (
+            <button
+              id="header-product-hunt-btn"
+              onClick={onOpenProductHunt}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FF6154] hover:bg-[#E04D40] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs transition-colors cursor-pointer"
+              title="MINTI is live on Product Hunt! Click to view our launch"
+            >
+              <span className="font-mono font-bold text-scale-3xs">P</span>
+              <span className="hidden sm:inline">Product Hunt</span>
+              <span className="text-scale-3xs">🚀</span>
+            </button>
+          )}
+
+          {/* Quick Tour Button */}
+          {onOpenTour && (
+            <button
+              id="header-quick-tour-btn"
+              onClick={onOpenTour}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer font-serif-display"
+              title="Quick Product Tour & Feature Guide"
+            >
+              <Compass className="w-3.5 h-3.5 text-[#0284C7]" />
+              <span className="hidden md:inline">{language === 'es' ? 'Guía' : 'Tour'}</span>
             </button>
           )}
 

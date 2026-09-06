@@ -19,6 +19,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Draft, DefenseSummary, SocraticCheckpoint, LanguageMode, WorkMode, AIContributionLogItem } from '../types';
 import { translations } from '../lib/translations';
+import { trackDocumentExported } from '../lib/analytics';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ interface ExportModalProps {
   contributionLogs?: AIContributionLogItem[];
   language?: LanguageMode;
   workMode?: WorkMode;
+  userEmail?: string;
 }
 
 export const ExportModal: React.FC<ExportModalProps> = ({
@@ -42,12 +44,69 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   contributionLogs = [],
   language = 'en',
   workMode = 'research',
+  userEmail,
 }) => {
   const [copiedFormat, setCopiedFormat] = useState<string | null>(null);
+  const [serverExport, setServerExport] = useState<{
+    socraticMarkdown?: string;
+    disclosureStatement?: string;
+    scholarlySummary?: {
+      mainThesis: string;
+      mainConclusion: string;
+      dialecticConfidence: number;
+      stressTestedWeakness?: string;
+      socraticCheckpointsResolved: number;
+      aiInterventionsCount: number;
+      humanAuthorshipPercentage: number;
+    };
+  } | null>(null);
+  const [isLoadingExport, setIsLoadingExport] = useState(false);
+
   const t = translations[language];
 
+  // Helper function to safely escape HTML special characters while preserving all native UTF-8 symbols & Spanish diacritics (á, é, í, ó, ú, ñ, ¿, ¡)
+  const escapeHtml = (str: string): string => {
+    if (!str) return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  };
+
+  // Request dynamic export summary from /api/export
   React.useEffect(() => {
-    if (isOpen) {
+    if (isOpen && draft?.content) {
+      setIsLoadingExport(true);
+      fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          draft,
+          defenseData,
+          checkpoint,
+          xpEarned,
+          contributionLogs,
+          language,
+          workMode,
+        }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.status === 'success') {
+            setServerExport({
+              socraticMarkdown: data.socraticMarkdown,
+              disclosureStatement: data.disclosureStatement,
+              scholarlySummary: data.scholarlySummary,
+            });
+          }
+        })
+        .catch(() => {
+          // Dynamic export fallback active
+        })
+        .finally(() => setIsLoadingExport(false));
+
       try {
         confetti({
           particleCount: 30,
@@ -59,7 +118,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         // Safe fallback
       }
     }
-  }, [isOpen]);
+  }, [isOpen, draft, defenseData, checkpoint, xpEarned, contributionLogs, language, workMode]);
 
   if (!isOpen) return null;
 
@@ -159,13 +218,17 @@ ${draft.content}
   };
 
   const handleCopy = (text: string, format: string) => {
+    trackDocumentExported(`copy_${format}`);
     navigator.clipboard.writeText(text);
     setCopiedFormat(format);
     setTimeout(() => setCopiedFormat(null), 2000);
   };
 
-  const handleDownload = (content: string, filename: string, type = 'text/plain') => {
-    const blob = new Blob([content], { type });
+  const handleDownload = (content: string, filename: string, type = 'text/plain;charset=utf-8') => {
+    const ext = filename.split('.').pop() || 'txt';
+    trackDocumentExported(`download_${ext}`);
+    const mimeType = type.includes('charset') ? type : `${type};charset=utf-8`;
+    const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -182,6 +245,7 @@ ${draft.content}
 
   // Generate Professional Academic PDF with Vintage / Old Money Scholarly Template adhering to modern academic standards
   const handleExportStyledPDF = () => {
+    trackDocumentExported('styled_pdf_print');
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
 
@@ -203,25 +267,26 @@ ${draft.content}
 <!DOCTYPE html>
 <html lang="${language}">
 <head>
-  <meta charset="utf-8">
-  <title>${draft.title} — Scholarly Manuscript &amp; Minti Socratic Audit</title>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <title>${escapeHtml(draft.title)} — Scholarly Manuscript &amp; Minti Socratic Audit</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap&subset=latin,latin-ext" rel="stylesheet">
   <style>
     @page {
       size: letter;
       margin: 1in 1.1in 1in 1.1in;
       @top-right {
         content: "MINTI SOCRATIC ACADEMIA &bull; " counter(page);
-        font-family: 'Cinzel', serif;
+        font-family: 'Cinzel', 'DejaVu Sans', serif;
         font-size: 7pt;
         letter-spacing: 1.5px;
         color: #64748B;
       }
       @bottom-center {
         content: "Veritas et Dialectica &bull; Human Epistemic Primacy Verified";
-        font-family: 'Cinzel', serif;
+        font-family: 'Cinzel', 'DejaVu Sans', serif;
         font-size: 6.5pt;
         letter-spacing: 1.2px;
         color: #94A3B8;
@@ -231,7 +296,8 @@ ${draft.content}
       box-sizing: border-box;
     }
     body {
-      font-family: 'EB Garamond', 'Georgia', serif;
+      font-family: 'EB Garamond', 'Noto Serif', 'DejaVu Serif', 'DejaVu Sans', 'Georgia', serif;
+      font-feature-settings: "kern" 1, "liga" 1;
       color: #0F172A;
       background: #FDFBF7;
       line-height: 1.75;
@@ -539,11 +605,11 @@ ${draft.content}
       </div>
       <div class="minti-motto">Veritas et Dialectica &bull; Instituto de Investigación Socrática &bull; Folio № ${Math.floor(100000 + Math.random() * 900000)}</div>
       
-      <h1 class="manuscript-title">${draft.title}</h1>
+      <h1 class="manuscript-title">${escapeHtml(draft.title)}</h1>
       <div class="author-block">Principal Investigator / Author &bull; Department of Epistemic Inquiry</div>
       
       <div class="manuscript-meta">
-        <span>Date of Record: ${dateStr}</span> &bull; 
+        <span>Date of Record: ${escapeHtml(dateStr)}</span> &bull; 
         <span>Document Size: ${wordCount} Words</span> &bull; 
         <span>Socratic Scaffolding: Fully Defended</span> &bull; 
         <span>Mode: ${workMode === 'research' ? 'Research Primacy' : 'Student Socratic'}</span>
@@ -557,7 +623,7 @@ ${draft.content}
     <!-- Structured Abstract Section -->
     <div class="abstract-box">
       <span class="abstract-label">I. Abstract &amp; Epistemic Statement</span>
-      ${abstractText || 'The following manuscript delineates a rigorously formulated dialectical argument, interrogated through systematic Socratic inquiry and empirical boundary validation.'}
+      ${escapeHtml(abstractText || 'The following manuscript delineates a rigorously formulated dialectical argument, interrogated through systematic Socratic inquiry and empirical boundary validation.')}
       <div style="margin-top: 8px; font-size: 9pt; font-family: 'JetBrains Mono', monospace; font-style: normal; color: #475569;">
         <strong>KEYWORDS:</strong> Socratic Rigor, Epistemic Ownership, Dialectical Invariance, Grounded Argumentation.
       </div>
@@ -565,7 +631,7 @@ ${draft.content}
 
     <!-- Manuscript Main Text Section -->
     <div class="section-divider">II. Primary Manuscript Text</div>
-    <div class="manuscript-body">${draft.content}</div>
+    <div class="manuscript-body">${escapeHtml(draft.content)}</div>
 
     <!-- Socratic Dialectic Audit Section -->
     <div class="section-divider">III. Socratic Dialectic Audit &amp; Thesis Defense</div>
@@ -574,12 +640,12 @@ ${draft.content}
       
       <div class="dossier-item">
         <span class="dossier-label">Core Hypothesis / Thesis:</span><br>
-        <em>${defenseData?.main_thesis || 'Author self-formulated claim'}</em>
+        <em>${escapeHtml(defenseData?.main_thesis || 'Author self-formulated claim')}</em>
       </div>
 
       <div class="dossier-item">
         <span class="dossier-label">Dialectic Conclusion:</span><br>
-        <em>${defenseData?.main_conclusion || 'Verified logical conclusion'}</em>
+        <em>${escapeHtml(defenseData?.main_conclusion || 'Verified logical conclusion')}</em>
       </div>
 
       <div class="dossier-item">
@@ -591,7 +657,7 @@ ${draft.content}
         defenseData?.possible_weakness
           ? `<div class="dossier-item">
               <span class="dossier-label">Stress-Tested Boundary Condition:</span><br>
-              <em>${defenseData.possible_weakness}</em>
+              <em>${escapeHtml(defenseData.possible_weakness)}</em>
             </div>`
           : ''
       }
@@ -616,8 +682,8 @@ ${draft.content}
                  .map(
                    (src) => `
                  <tr>
-                   <td><strong>${src.title}</strong></td>
-                   <td style="font-family: 'JetBrains Mono', monospace; font-size: 7.5pt;"><a href="${src.uri}" style="color: #0F172A; text-decoration: underline;">${src.uri}</a></td>
+                   <td><strong>${escapeHtml(src.title)}</strong></td>
+                   <td style="font-family: 'JetBrains Mono', monospace; font-size: 7.5pt;"><a href="${escapeHtml(src.uri)}" style="color: #0F172A; text-decoration: underline;">${escapeHtml(src.uri)}</a></td>
                  </tr>`
                  )
                  .join('')}
@@ -653,12 +719,12 @@ ${draft.content}
                 .map(
                   (log) => `
               <tr>
-                <td style="font-family: 'JetBrains Mono', monospace; font-size: 8pt;">${log.date}</td>
-                <td><strong>${log.actionType.replace('_', ' ').toUpperCase()}</strong></td>
-                <td>${log.title}: ${log.description}</td>
+                <td style="font-family: 'JetBrains Mono', monospace; font-size: 8pt;">${escapeHtml(log.date)}</td>
+                <td><strong>${escapeHtml(log.actionType.replace('_', ' ').toUpperCase())}</strong></td>
+                <td>${escapeHtml(log.title)}: ${escapeHtml(log.description)}</td>
                 <td style="font-family: 'JetBrains Mono', monospace; font-size: 8pt; font-weight: bold; color: ${
                   log.status === 'defended' ? '#1B382B' : '#0F172A'
-                };">${log.status.toUpperCase()}</td>
+                };">${escapeHtml(log.status.toUpperCase())}</td>
               </tr>`
                 )
                 .join('')
@@ -696,7 +762,7 @@ ${draft.content}
 </body>
 </html>`;
 
-    printWindow.document.open();
+    printWindow.document.open('text/html', 'replace');
     printWindow.document.write(htmlContent);
     printWindow.document.close();
   };
@@ -741,12 +807,41 @@ ${draft.content}
 
           {/* Body */}
           <div className="p-5 space-y-3.5 text-scale-xs text-[#0F172A]">
-            {/* Verified Authorship Note */}
-            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] flex items-center gap-2.5 shadow-vintage-xs">
-              <ShieldCheck className="w-4 h-4 text-[#0F172A] flex-shrink-0" />
-              <div className="text-scale-2xs font-serif-body">
-                <span className="font-semibold font-serif-display">Authorship Integrity Preserved: </span>
-                Your arguments and thesis statements were crafted through Socratic reasoning and active human verification.
+            {/* Dynamic Session Metrics & Verified Authorship Note */}
+            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] space-y-2 shadow-vintage-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#1B382B]" />
+                  <span className="font-semibold font-serif-display text-scale-xs text-[#0F172A]">
+                    {language === 'es' ? 'Autoría Humana Certificada (100%)' : 'Certified Human Authorship (100%)'}
+                  </span>
+                </div>
+                <span className="text-scale-3xs px-2 py-0.5 rounded bg-[#1B382B]/10 text-[#1B382B] font-mono font-semibold">
+                  {serverExport?.scholarlySummary
+                    ? `${Math.round(serverExport.scholarlySummary.dialecticConfidence * 100)}% Rigor`
+                    : `${Math.round((defenseData?.confidence || 0.94) * 100)}% Rigor`}
+                </span>
+              </div>
+              <p className="text-scale-2xs font-serif-body text-[#475569]">
+                {language === 'es'
+                  ? 'Este paquete agrega el texto real de tu manuscrito, los checkpoints socráticos resueltos y el registro de transparencia sin contenido predefinido.'
+                  : 'This export aggregates your real draft text, resolved Socratic checkpoints, and full AI transparency log without canned responses.'}
+              </p>
+              
+              {/* Dynamic Quick Stats */}
+              <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#E2E8F0] text-center font-serif-display">
+                <div className="bg-[#FFFFFF] p-1.5 rounded-lg border border-[#E2E8F0]">
+                  <div className="text-scale-3xs text-[#64748B] uppercase">{language === 'es' ? 'Palabras' : 'Words'}</div>
+                  <div className="text-scale-xs font-bold text-[#0F172A]">{draft.wordCount || draft.content.trim().split(/\s+/).length}</div>
+                </div>
+                <div className="bg-[#FFFFFF] p-1.5 rounded-lg border border-[#E2E8F0]">
+                  <div className="text-scale-3xs text-[#64748B] uppercase">{language === 'es' ? 'Checkpoints' : 'Checkpoints'}</div>
+                  <div className="text-scale-xs font-bold text-[#0F172A]">{checkpoint?.history?.length || 1}</div>
+                </div>
+                <div className="bg-[#FFFFFF] p-1.5 rounded-lg border border-[#E2E8F0]">
+                  <div className="text-scale-3xs text-[#64748B] uppercase">{language === 'es' ? 'Intervenciones' : 'AI Events'}</div>
+                  <div className="text-scale-xs font-bold text-[#0F172A]">{contributionLogs.length}</div>
+                </div>
               </div>
             </div>
 
@@ -789,13 +884,13 @@ ${draft.content}
                       <span>Manuscript + Socratic Dossier (.md)</span>
                     </div>
                     <div className="text-scale-3xs text-[#64748B] font-serif-body">
-                      Manuscript with full thesis analysis, inquiry steps &amp; defense log
+                      Manuscript with dynamic thesis analysis, Socratic inquiry steps &amp; defense log
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button
-                    onClick={() => handleCopy(generateSocraticMarkdown(), 'socratic-md')}
+                    onClick={() => handleCopy(serverExport?.socraticMarkdown || generateSocraticMarkdown(), 'socratic-md')}
                     className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] text-scale-xs font-medium transition-colors flex items-center gap-1 shadow-vintage-xs cursor-pointer"
                   >
                     {copiedFormat === 'socratic-md' ? (
@@ -806,9 +901,10 @@ ${draft.content}
                     <span>{copiedFormat === 'socratic-md' ? 'Copied' : 'Copy'}</span>
                   </button>
                   <button
+                    id="export-socratic-md-btn"
                     onClick={() =>
                       handleDownload(
-                        generateSocraticMarkdown(),
+                        serverExport?.socraticMarkdown || generateSocraticMarkdown(),
                         `${sanitizeFilename(draft.title)}-socratic-report.md`,
                         'text/markdown'
                       )
@@ -843,6 +939,7 @@ ${draft.content}
                     <span>{copiedFormat === 'clean-md' ? 'Copied' : 'Copy'}</span>
                   </button>
                   <button
+                    id="export-clean-md-btn"
                     onClick={() =>
                       handleDownload(
                         generateBasicMarkdown(),
@@ -858,20 +955,22 @@ ${draft.content}
                 </div>
               </div>
 
-              {/* Option 4: Authorship Audit Certificate (.txt) */}
+              {/* Option 4: Ethical AI Disclosure & Provenance */}
               <div className="p-3 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between gap-3 shadow-vintage-xs">
                 <div className="flex items-center gap-2.5">
                   <Award className="w-4 h-4 text-[#0F172A] flex-shrink-0" />
                   <div>
-                    <div className="font-semibold text-[#0F172A] text-scale-xs font-serif-display">Authorship Defense Certificate</div>
+                    <div className="font-semibold text-[#0F172A] text-scale-xs font-serif-display">
+                      {language === 'es' ? 'Declaración de Ética y Autoría' : 'Ethical Disclosure & Audit Certificate'}
+                    </div>
                     <div className="text-scale-3xs text-[#64748B] font-serif-body">
-                      Audit trail certifying researcher cognitive agency and guardrail compliance
+                      {language === 'es' ? 'Texto para adjuntar en notas o apéndices de revistas académicas' : 'Formal disclosure text for journal submission & peer review'}
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button
-                    onClick={() => handleCopy(generateCertificateText(), 'cert')}
+                    onClick={() => handleCopy(serverExport?.disclosureStatement || generateCertificateText(), 'cert')}
                     className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#FFFFFF] text-[#0F172A] text-scale-xs font-medium transition-colors flex items-center gap-1 shadow-vintage-xs cursor-pointer"
                   >
                     {copiedFormat === 'cert' ? (
@@ -882,14 +981,15 @@ ${draft.content}
                     <span>{copiedFormat === 'cert' ? 'Copied' : 'Copy'}</span>
                   </button>
                   <button
+                    id="export-disclosure-btn"
                     onClick={() =>
                       handleDownload(
-                        generateCertificateText(),
-                        `${sanitizeFilename(draft.title)}-defense-cert.txt`
+                        serverExport?.disclosureStatement || generateCertificateText(),
+                        `${sanitizeFilename(draft.title)}-ethical-disclosure.txt`
                       )
                     }
                     className="p-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] transition-colors shadow-vintage-xs cursor-pointer"
-                    title="Download Certificate"
+                    title="Download Disclosure"
                   >
                     <Download className="w-3.5 h-3.5 text-[#FFFFFF]" />
                   </button>

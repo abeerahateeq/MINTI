@@ -74,6 +74,12 @@ export interface TranslationDictionary {
   signInWithGoogle: string;
   guestMode: string;
   guestNotice: string;
+  exportModalTitle: string;
+  exportModalDesc: string;
+  scholarlyRank: string;
+  dialecticXP: string;
+  streakDays: string;
+  authorshipDefense: string;
 }
 
 export const translations: Record<LanguageMode, TranslationDictionary> = {
@@ -151,6 +157,12 @@ export const translations: Record<LanguageMode, TranslationDictionary> = {
     signInWithGoogle: 'Sign In with Google',
     guestMode: 'Guest Mode',
     guestNotice: 'All data stored locally in your browser. Sign in with Google to sync across sessions.',
+    exportModalTitle: 'Export Academic Dossier',
+    exportModalDesc: 'Download your manuscript, dialectic journey, defense summary, and AI transparency disclosure.',
+    scholarlyRank: 'Scholarly Rank',
+    dialecticXP: 'Dialectic XP',
+    streakDays: 'Day Streak',
+    authorshipDefense: 'Authorship Defenses',
   },
 
   es: {
@@ -227,6 +239,12 @@ export const translations: Record<LanguageMode, TranslationDictionary> = {
     signInWithGoogle: 'Iniciar Sesión con Google',
     guestMode: 'Modo Invitado',
     guestNotice: 'Todos los datos se guardan localmente. Inicia sesión con Google para sincronizar entre sesiones.',
+    exportModalTitle: 'Exportar Expediente Académico',
+    exportModalDesc: 'Descarga tu manuscrito, trayectoria dialéctica, resumen de defensa y declaración de transparencia de IA.',
+    scholarlyRank: 'Rango Académico',
+    dialecticXP: 'XP Dialéctico',
+    streakDays: 'Días en Racha',
+    authorshipDefense: 'Defensas de Autoría',
   },
 };
 

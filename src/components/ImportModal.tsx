@@ -64,8 +64,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           setErrorMsg(language === 'es' ? 'Archivo binario detectado. Por favor pega texto o sube archivos .txt/.md.' : 'Binary file detected. Please paste text or upload plain text / markdown files.');
         }
       }
-    } catch (err: any) {
-      console.error('File read error:', err);
+    } catch {
       setErrorMsg(language === 'es' ? 'No se pudo leer el archivo. Por favor pega tu texto abajo.' : 'Could not read file. Please paste your text below instead.');
     } finally {
       setIsProcessing(false);

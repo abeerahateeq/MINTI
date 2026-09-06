@@ -42,6 +42,8 @@ interface WritingWorkspaceProps {
   onDefenseCheck: () => void;
   onExport: () => void;
   onOpenImport: () => void;
+  onCreateNewDraft?: () => void;
+  onOpenTour?: () => void;
   isAnalyzing: boolean;
   isImproving: boolean;
   lastAnalysisStatus?: string;
@@ -58,6 +60,8 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
   onDefenseCheck,
   onExport,
   onOpenImport,
+  onCreateNewDraft,
+  onOpenTour,
   isAnalyzing,
   isImproving,
   lastAnalysisStatus,
@@ -133,7 +137,6 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
       };
 
       recognition.onerror = (event: any) => {
-        console.warn('Speech recognition event error:', event.error);
         if (event.error === 'not-allowed') {
           setSpeechError(
             language === 'es'
@@ -157,7 +160,6 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
       recognitionRef.current = recognition;
       recognition.start();
     } catch (err: any) {
-      console.error('Error starting speech recognition:', err);
       setSpeechError(err.message || 'Failed to start speech recognition');
       setIsListening(false);
     }
@@ -377,17 +379,43 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 self-end sm:self-auto text-scale-xs">
+        <div className="flex items-center gap-1.5 self-end sm:self-auto text-scale-xs flex-wrap">
+          {/* New Manuscript Button */}
+          {onCreateNewDraft && (
+            <button
+              id="workspace-new-draft-btn"
+              onClick={onCreateNewDraft}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold transition-colors shadow-vintage-xs cursor-pointer"
+              title="Create a new blank manuscript"
+            >
+              <Feather className="w-3.5 h-3.5" />
+              <span>{language === 'es' ? '+ Nuevo Manuscrito' : '+ New Manuscript'}</span>
+            </button>
+          )}
+
           {/* Import Document Button */}
           <button
             id="import-doc-btn"
             onClick={onOpenImport}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFFFF] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F172A] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer"
-            title="Import an existing manuscript"
+            title="Import an existing manuscript (.docx, .txt, .md)"
           >
             <UploadCloud className="w-3.5 h-3.5 text-[#475569]" />
             <span>{t.importDocument}</span>
           </button>
+
+          {/* Quick Product Tour Button */}
+          {onOpenTour && (
+            <button
+              id="workspace-quick-tour-btn"
+              onClick={onOpenTour}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer"
+              title="Quick Tour & Guide"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-[#0284C7]" />
+              <span className="hidden md:inline">{language === 'es' ? 'Guía Rápida' : 'Quick Tour'}</span>
+            </button>
+          )}
 
           {/* Serif / Sans Toggle */}
           <button

@@ -36,6 +36,8 @@ import {
 import hero3dImg from '../assets/images/copilot_3d_hero_1787498775429.jpg';
 import { MintiAvatar } from './MintiAvatar';
 import { PersonaMode, FeedbackItem } from '../types';
+import { trackWritingEditorOpened, trackSignUpStarted, trackProductHuntClick } from '../lib/analytics';
+import { ProductHuntBadge } from './ProductHuntBadge';
 
 interface LandingPageProps {
   onStartWriting: () => void;
@@ -210,6 +212,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       id="landing-page-root"
       className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-serif-body selection:bg-[#CBD5E1]"
     >
+      {/* Product Hunt Official Launch Top Announcement Bar */}
+      <aside
+        id="product-hunt-top-announcement-bar"
+        className="w-full bg-[#0F172A] text-[#FFFFFF] py-2 px-4 border-b border-[#334155] text-scale-xs font-serif-body"
+      >
+        <div className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FF6154] text-[#FFFFFF] font-mono text-scale-3xs font-bold tracking-wider uppercase shadow-vintage-2xs">
+              🚀 PRODUCT HUNT
+            </span>
+            <span className="text-[#E2E8F0] font-medium text-scale-xs">
+              MINTI is officially launching on Product Hunt!
+            </span>
+          </div>
+          <a
+            href="https://www.producthunt.com/products/minti-2?embed=true&utm_source=embed&utm_medium=post_embed"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackProductHuntClick('landing_top_banner')}
+            className="inline-flex items-center gap-1.5 text-[#FFFFFF] bg-[#FF6154] hover:bg-[#E04D40] px-3 py-1 rounded-full text-scale-3xs font-mono font-semibold transition-colors shadow-vintage-2xs cursor-pointer"
+          >
+            <span>Support our launch →</span>
+          </a>
+        </div>
+      </aside>
+
       {/* Top Navigation Bar */}
       <nav className="w-full bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E2E8F0] px-4 sm:px-6 py-3.5 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
@@ -269,7 +297,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 )}
                 <button
                   id="landing-open-workspace-btn"
-                  onClick={onStartWriting}
+                  onClick={() => {
+                    trackWritingEditorOpened('nav_launch_workspace');
+                    onStartWriting();
+                  }}
                   className="px-3.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Launch Workspace</span>
@@ -280,14 +311,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   id="landing-nav-guest-btn"
-                  onClick={onContinueAsGuest}
+                  onClick={() => {
+                    trackWritingEditorOpened('nav_guest_mode');
+                    onContinueAsGuest();
+                  }}
                   className="px-3 py-1.5 rounded-lg bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] text-scale-xs font-medium transition-colors shadow-vintage-xs cursor-pointer font-serif-display"
                 >
                   Guest Mode
                 </button>
                 <button
                   id="landing-nav-google-btn"
-                  onClick={onOpenGoogleAuth}
+                  onClick={() => {
+                    trackSignUpStarted('google');
+                    onOpenGoogleAuth();
+                  }}
                   className="px-3.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Sign In</span>
@@ -324,7 +361,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 id="hero-launch-guest-btn"
-                onClick={onContinueAsGuest}
+                onClick={() => {
+                  trackWritingEditorOpened('hero_guest_cta');
+                  onContinueAsGuest();
+                }}
                 className="px-5 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] font-semibold text-scale-xs shadow-vintage-xs transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Zap className="w-4 h-4 text-[#38BDF8]" />
@@ -333,7 +373,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <button
                 id="hero-google-auth-btn"
-                onClick={onOpenGoogleAuth}
+                onClick={() => {
+                  trackSignUpStarted('google');
+                  onOpenGoogleAuth();
+                }}
                 className="px-4 py-2.5 rounded-xl bg-[#FFFFFF] hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] font-medium text-scale-xs shadow-vintage-xs transition-colors flex items-center gap-2 cursor-pointer font-serif-display"
               >
                 <span>Sign in with Google</span>
@@ -352,8 +395,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               )}
             </div>
 
+            {/* Academic Integrity & Privacy Guarantees (Zero Misinformation) */}
+            <div
+              id="landing-trust-signals-bar"
+              className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] shadow-vintage-xs space-y-2.5 max-w-xl"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 text-scale-xs">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#1B382B]" />
+                  <span className="font-serif-display font-semibold text-[#0F172A]">
+                    Academic Integrity Guarantee
+                  </span>
+                  <span className="text-scale-3xs text-[#64748B] font-mono">
+                    Zero Ghostwriting
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-scale-3xs font-mono font-semibold text-[#0F172A] bg-[#FFFFFF] px-2.5 py-1 rounded-lg border border-[#CBD5E1] shadow-vintage-2xs">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
+                  <span>GA4 Anonymous Session Telemetry Active</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pt-1.5 border-t border-[#E2E8F0] text-scale-3xs text-[#475569] font-mono">
+                <span className="flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#0F172A]" />
+                  <span>100% Researcher IP Ownership</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#0F172A]" />
+                  <span>Zero Document Text Logged</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <Award className="w-3.5 h-3.5 text-[#0F172A]" />
+                  <span>Deterministic Logic Audited</span>
+                </span>
+              </div>
+            </div>
+
             {/* Trust Badges */}
-            <div className="pt-4 flex flex-wrap items-center gap-6 text-scale-xs text-[#64748B] font-medium">
+            <div className="pt-2 flex flex-wrap items-center gap-6 text-scale-xs text-[#64748B] font-medium">
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-[#0F172A]" />
                 <span>Human Authorship Preservation</span>
@@ -389,6 +470,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   Premise Diagnosis &bull; 4-Stage Help Ladder &bull; Contribution Log
                 </p>
               </div>
+            </div>
+
+            {/* Product Hunt Official Launch Card */}
+            <div className="mt-5 flex flex-col items-center">
+              <div className="w-full max-w-[500px] mb-2 flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-scale-3xs font-mono font-bold text-[#FF6154] uppercase tracking-wider">
+                  <span>🚀</span> Featured on Product Hunt
+                </span>
+                <span className="text-scale-3xs font-mono text-[#64748B]">
+                  Support our launch
+                </span>
+              </div>
+              <ProductHuntBadge placement="landing_hero" className="w-full" />
             </div>
           </div>
         </div>
@@ -625,8 +719,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* Featured on Product Hunt Section */}
+      <section
+        id="product-hunt-spotlight-section"
+        className="py-16 px-6 bg-[#FFFFFF] border-b border-[#E2E8F0]"
+      >
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="text-center space-y-2 max-w-xl mx-auto">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF6154]/10 border border-[#FF6154]/30 text-[#FF6154] text-scale-3xs font-mono font-bold uppercase tracking-wider shadow-vintage-2xs">
+              <span>🚀</span> Product Hunt Community Launch
+            </div>
+            <h2 className="text-scale-2xl sm:text-scale-3xl font-serif-display font-bold text-[#0F172A]">
+              We Are Live on Product Hunt
+            </h2>
+            <p className="text-scale-xs text-[#64748B] leading-relaxed font-serif-body">
+              MINTI is built to protect human authorship and critical thinking against unverified ghostwriting. Check out our launch, share your thoughts, and support our mission.
+            </p>
+          </div>
+
+          <div className="flex justify-center">
+            <ProductHuntBadge placement="landing_community_section" className="w-full shadow-vintage-sm" />
+          </div>
+        </div>
+      </section>
+
       {/* Direct, Simple Scholar Feedback Section on Landing Page */}
-      <section id="scholar-feedback-section" className="py-16 px-6 bg-[#FFFFFF] border-b border-[#E2E8F0]">
+      <section id="scholar-feedback-section" className="py-16 px-6 bg-[#F8FAFC] border-b border-[#E2E8F0]">
         <div className="max-w-2xl mx-auto space-y-6">
           <div className="text-center space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0F172A] text-[#FFFFFF] text-scale-3xs font-mono font-semibold shadow-vintage-xs">

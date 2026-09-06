@@ -11,7 +11,8 @@ export type IssueType =
   | 'unsupported_claim'
   | 'missing_connection'
   | 'weak_thesis'
-  | 'argument_shift';
+  | 'argument_shift'
+  | 'garbled_input';
 
 export type Severity = 'low' | 'medium' | 'high';
 
@@ -64,13 +65,65 @@ export interface SocraticCheckpoint {
   }>;
 }
 
+export type WritingSuggestionCategory =
+  | 'grammar'
+  | 'spelling'
+  | 'punctuation'
+  | 'agreement'
+  | 'redundancy'
+  | 'clarity'
+  | 'word_choice'
+  | 'sentence_structure'
+  | 'style'
+  | 'vocabulary'
+  | 'tone'
+  | 'code_switching';
+
+export type ConfidenceTier = 'direct_correction' | 'possible_issue';
+
 export interface WritingSuggestion {
   id: string;
   original: string;
   replacement: string;
-  category: 'grammar' | 'spelling' | 'vocabulary' | 'clarity' | 'tone';
+  suggestion?: string;
+  category: WritingSuggestionCategory;
   reason: string;
+  explanation?: string;
+  confidence?: number;
+  confidenceTier?: ConfidenceTier;
+  confidence_tier?: ConfidenceTier;
+  presentation_label?: string;
+  severity?: 'low' | 'medium' | 'high';
+  start?: number;
+  end?: number;
   applied?: boolean;
+}
+
+export interface PrecisionRecallMetrics {
+  totalDetected: number;
+  acceptedCount: number; // True Positives (TP)
+  rejectedCount: number; // False Positives (FP)
+  defendedCount: number; // Active Socratic Defenses
+  pendingCount: number;
+  precision: number; // TP / (TP + FP) in range 0-100%
+  acceptanceRate: number; // TP / total
+  rejectionRate: number; // FP / total
+  directCorrectionsCount: number; // confidence >= 0.90
+  possibleIssuesCount: number; // confidence 0.70 - 0.89
+  categoryBreakdown: Record<
+    string,
+    { detected: number; accepted: number; rejected: number; precision: number }
+  >;
+}
+
+export interface TopicDetectionResult {
+  detected_language: 'en' | 'es';
+  topic: string;
+  topic_confidence: number;
+  main_idea: string;
+  writing_type: string;
+  needs_clarification: boolean;
+  clarification_question: string | null;
 }
 
 export interface DefenseSummary {
@@ -79,12 +132,15 @@ export interface DefenseSummary {
   main_conclusion: string;
   possible_weakness: string;
   confidence: number;
+  socratic_defense_questions?: string[];
+  dialectic_stage?: string;
   student_status?: 'agree' | 'mostly' | 'disagree' | 'pending';
   student_clarification?: string;
 }
 
 export interface AIContributionLogItem {
   id: string;
+  draftId?: string;
   date: string;
   timestamp?: number;
   actionType:
@@ -177,6 +233,6 @@ export interface FeedbackItem {
   userEmail?: string;
   draftTitle?: string;
   createdAt: string;
-  status?: 'submitted' | 'reviewed' | 'resolved';
+  status?: 'new' | 'submitted' | 'reviewed' | 'resolved';
   responseNotes?: string;
 }

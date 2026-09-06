@@ -59,6 +59,7 @@ interface CopilotPanelProps {
   language: LanguageMode;
   workMode: WorkMode;
   onToggleWorkMode: (mode: WorkMode) => void;
+  onIntegrateBridge?: (bridgeText: string) => void;
 }
 
 export const CopilotPanel: React.FC<CopilotPanelProps> = ({
@@ -81,6 +82,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
   language,
   workMode,
   onToggleWorkMode,
+  onIntegrateBridge,
 }) => {
   const [customAnswer, setCustomAnswer] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);
@@ -455,23 +457,48 @@ ${contributionLogs.map((log) => `- [${log.date}] ${log.title}: ${log.description
 
                 {/* Display Help Ladder Data if Active */}
                 {helpLadderData && (
-                  <div className="p-3.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] space-y-2">
-                    <div className="text-scale-xs font-semibold text-[#0F172A] flex items-center gap-1.5 font-serif-display">
-                      <HelpCircle className="w-3.5 h-3.5 text-[#475569]" />
-                      <span>Stage {helpLadderData.stage} Reasoning Bridge</span>
+                  <div className="p-3.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] space-y-2.5 shadow-vintage-xs">
+                    <div className="text-scale-xs font-semibold text-[#0F172A] flex items-center justify-between font-serif-display">
+                      <div className="flex items-center gap-1.5">
+                        <HelpCircle className="w-3.5 h-3.5 text-[#475569]" />
+                        <span>Stage {helpLadderData.stage} Reasoning Bridge</span>
+                      </div>
+                      <span className="text-scale-3xs font-mono uppercase font-bold px-1.5 py-0.5 rounded bg-[#0F172A] text-[#FFFFFF]">
+                        Scaffolding
+                      </span>
                     </div>
                     <p className="text-scale-xs text-[#0F172A] leading-relaxed font-serif-body">
                       {helpLadderData.content}
                     </p>
+
+                    {/* Integrated Reasoning Bridge Action Button */}
+                    {(helpLadderData.stage >= 3 || helpLadderData.content.includes('"')) && (
+                      <button
+                        id="integrate-help-bridge-btn"
+                        onClick={() => {
+                          const quoteMatch = helpLadderData.content.match(/["“](.+?)["”]/);
+                          const textToIntegrate = quoteMatch ? quoteMatch[1] : helpLadderData.content;
+                          if (onIntegrateBridge) {
+                            onIntegrateBridge(textToIntegrate);
+                          }
+                        }}
+                        className="w-full py-2 px-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold flex items-center justify-center gap-1.5 shadow-vintage-xs cursor-pointer transition-colors"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#38BDF8]" />
+                        <span>{language === 'es' ? 'Integrar puente en mi manuscrito' : 'Integrate reasoning bridge into my manuscript'}</span>
+                      </button>
+                    )}
+
                     {helpLadderData.options && helpLadderData.options.length > 0 && (
                       <div className="space-y-1 pt-1">
                         {helpLadderData.options.map((opt, i) => (
                           <button
                             key={i}
                             onClick={() => handleOptionSelect(opt)}
-                            className="w-full text-left p-2 rounded bg-[#FFFFFF] border border-[#E2E8F0] text-scale-xs text-[#0F172A] hover:bg-[#F1F5F9] transition-colors font-serif-body cursor-pointer"
+                            className="w-full text-left p-2 rounded bg-[#FFFFFF] border border-[#E2E8F0] text-scale-xs text-[#0F172A] hover:bg-[#F1F5F9] transition-colors font-serif-body cursor-pointer flex items-center gap-1.5"
                           >
-                            {opt}
+                            <ChevronRight className="w-3 h-3 text-[#64748B] flex-shrink-0" />
+                            <span>{opt}</span>
                           </button>
                         ))}
                       </div>
@@ -547,42 +574,68 @@ ${contributionLogs.map((log) => `- [${log.date}] ${log.title}: ${log.description
                 onAction={onTriggerAnalyze}
               />
             ) : (
-              suggestions.map((sug) => (
-                <div
-                  key={sug.id}
-                  className="p-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] space-y-2 shadow-vintage-xs"
-                >
-                  <div className="flex items-center justify-between text-scale-xs">
-                    <span className="font-serif-display font-semibold text-[#0F172A] capitalize text-scale-2xs">
-                      {sug.category}
-                    </span>
+              suggestions.map((sug) => {
+                const categoryColors: Record<string, string> = {
+                  redundancy: 'bg-amber-50 text-amber-800 border-amber-200',
+                  agreement: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                  grammar: 'bg-blue-50 text-blue-800 border-blue-200',
+                  spelling: 'bg-rose-50 text-rose-800 border-rose-200',
+                  punctuation: 'bg-slate-50 text-slate-800 border-slate-200',
+                  clarity: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                  word_choice: 'bg-purple-50 text-purple-800 border-purple-200',
+                  sentence_structure: 'bg-teal-50 text-teal-800 border-teal-200',
+                  style: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+                  code_switching: 'bg-violet-50 text-violet-800 border-violet-200',
+                };
+                const colorClass = categoryColors[sug.category] || 'bg-slate-50 text-slate-800 border-slate-200';
+
+                return (
+                  <div
+                    key={sug.id}
+                    className="p-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] space-y-2 shadow-vintage-xs"
+                  >
+                    <div className="flex items-center justify-between text-scale-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono uppercase tracking-wide border font-semibold ${colorClass}`}>
+                          {sug.category.replace('_', ' ')}
+                        </span>
+                        {typeof sug.confidence === 'number' && sug.confidence > 0 && (
+                          <span className="text-[10px] font-mono text-[#64748B] bg-[#F1F5F9] px-1.5 py-0.5 rounded border border-[#E2E8F0]">
+                            {Math.round(sug.confidence * 100)}%
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => onDismissSuggestion(sug.id)}
+                        className="text-[#94A3B8] hover:text-[#0F172A] p-0.5 cursor-pointer"
+                        title={language === 'es' ? 'Descartar' : 'Dismiss'}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-1 text-scale-xs font-serif-body">
+                      <div className="text-[#5B1324] bg-[#5B1324]/5 p-1.5 rounded line-through text-scale-2xs border border-[#5B1324]/20">
+                        {sug.original}
+                      </div>
+                      <div className="text-[#0F172A] bg-[#F1F5F9] p-1.5 rounded font-medium text-scale-2xs border border-[#CBD5E1]">
+                        {sug.replacement || sug.suggestion}
+                      </div>
+                    </div>
+
+                    <p className="text-scale-3xs text-[#64748B] font-serif-body">
+                      {sug.reason || sug.explanation}
+                    </p>
+
                     <button
-                      onClick={() => onDismissSuggestion(sug.id)}
-                      className="text-[#94A3B8] hover:text-[#0F172A] p-0.5 cursor-pointer"
+                      onClick={() => onApplySuggestion(sug)}
+                      className="w-full py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold transition-colors shadow-vintage-xs cursor-pointer"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      {language === 'es' ? 'Aplicar Sugerencia' : 'Apply Suggestion'}
                     </button>
                   </div>
-
-                  <div className="space-y-1 text-scale-xs font-serif-body">
-                    <div className="text-[#5B1324] bg-[#5B1324]/5 p-1.5 rounded line-through text-scale-2xs border border-[#5B1324]/20">
-                      {sug.original}
-                    </div>
-                    <div className="text-[#0F172A] bg-[#F1F5F9] p-1.5 rounded font-medium text-scale-2xs border border-[#CBD5E1]">
-                      {sug.replacement}
-                    </div>
-                  </div>
-
-                  <p className="text-scale-3xs text-[#64748B] font-serif-body">{sug.reason}</p>
-
-                  <button
-                    onClick={() => onApplySuggestion(sug)}
-                    className="w-full py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold transition-colors shadow-vintage-xs cursor-pointer"
-                  >
-                    {language === 'es' ? 'Aplicar Sugerencia' : 'Apply Suggestion'}
-                  </button>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}

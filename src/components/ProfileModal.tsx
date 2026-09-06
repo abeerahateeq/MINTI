@@ -31,12 +31,15 @@ import {
   BarChart3,
   BookOpen,
   CheckCheck,
+  Target,
 } from 'lucide-react';
 import { UserProfile, FeedbackItem, LanguageMode, AIContributionLogItem } from '../types';
 import { MintiAvatar } from './MintiAvatar';
 import { MinimalistEmptyState } from './MinimalistEmptyState';
 import { ThinkingTrajectoryChart } from './ThinkingTrajectoryChart';
+import { PrecisionRecallReportModal } from './PrecisionRecallReportModal';
 import { translations } from '../lib/translations';
+import { isUserAdmin } from '../lib/firebase';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -50,6 +53,7 @@ interface ProfileModalProps {
   onClearFeedbackHistory?: () => void;
   onOpenGoogleAuth?: () => void;
   onOpenFeedbackModal?: () => void;
+  onOpenAppHealth?: () => void;
   language?: LanguageMode;
   onToggleLanguage?: (lang: LanguageMode) => void;
 }
@@ -66,12 +70,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onClearFeedbackHistory,
   onOpenGoogleAuth,
   onOpenFeedbackModal,
+  onOpenAppHealth,
   language = 'en',
   onToggleLanguage,
 }) => {
   const [activeTab, setActiveTab] = useState<'stats' | 'contributions' | 'reports'>('stats');
   const [statusFilter, setStatusFilter] = useState<'all' | 'accepted' | 'rejected' | 'defended' | 'grammar' | 'challenge'>('all');
   const [copiedDisclosure, setCopiedDisclosure] = useState(false);
+  const [isPrecisionModalOpen, setIsPrecisionModalOpen] = useState(false);
   const isSpanish = language === 'es';
   const t = translations[language];
 
@@ -496,6 +502,32 @@ ${
                   </div>
                 </div>
 
+                {/* App Health & Capacity Admin Link (Protected to Admin Only) */}
+                {onOpenAppHealth && (isUserAdmin(profile.email) || localStorage.getItem('tc_admin_session') === 'unlocked') && (
+                  <div className="p-3.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between gap-3 shadow-vintage-xs">
+                    <div>
+                      <div className="font-serif-display font-semibold text-[#0F172A] text-scale-xs flex items-center gap-1.5">
+                        <BarChart3 className="w-3.5 h-3.5 text-[#0284C7]" />
+                        <span>{isSpanish ? 'Panel de Administración y Salud del Sistema' : 'Admin Health & System Diagnostics'}</span>
+                      </div>
+                      <div className="text-scale-2xs text-[#64748B] font-serif-body">
+                        {isSpanish
+                          ? 'Métricas agregadas de Firestore, buzón de comentarios de usuarios y telemetría de 50 usuarios'
+                          : 'Aggregated Firestore metrics, scholar feedback inbox, and live concurrency telemetry'}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onOpenAppHealth();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold whitespace-nowrap shadow-vintage-xs cursor-pointer flex items-center gap-1"
+                    >
+                      <span>{isSpanish ? 'Abrir Panel Admin' : 'Open Admin Panel'}</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Guest sync prompt if in guest mode */}
                 {isGuest && (
                   <div className="p-3.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between gap-3 shadow-vintage-xs">
@@ -571,7 +603,18 @@ ${
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        id="open-precision-recall-report-btn"
+                        onClick={() => setIsPrecisionModalOpen(true)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/40 text-scale-3xs font-mono font-semibold text-[#38BDF8] transition-colors flex items-center gap-1.5 cursor-pointer shadow-vintage-xs"
+                        title={isSpanish ? 'Abrir informe de Precisión y Exhaustividad' : 'Open Precision & Recall Engineering Report'}
+                      >
+                        <Target className="w-3.5 h-3.5 text-[#38BDF8]" />
+                        <span>{isSpanish ? 'Informe Precisión & Recall' : 'Precision & Recall Report'}</span>
+                      </button>
+
                       <button
                         onClick={handleCopyDisclosureStatement}
                         className="px-2.5 py-1.5 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#475569] text-scale-3xs font-mono font-semibold text-[#FFFFFF] transition-colors flex items-center gap-1.5 cursor-pointer shadow-vintage-xs"
@@ -804,12 +847,38 @@ ${
                     {isSpanish ? 'Envíos y Reflexiones' : 'Submissions & Reports'} ({feedbackHistory.length})
                   </span>
                   {feedbackHistory.length > 0 && (
-                    <button
-                      onClick={onClearFeedbackHistory}
-                      className="text-[#94A3B8] hover:text-[#5B1324] text-scale-3xs font-mono cursor-pointer"
-                    >
-                      {isSpanish ? 'Limpiar Registro' : 'Clear Log'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          const csv =
+                            '\uFEFF' +
+                            [
+                              'ID,Date,Type,Rating,Message',
+                              ...feedbackHistory.map(
+                                (f) =>
+                                  `"${f.id}","${f.createdAt}","${f.type}","${f.rating}","${(f.message || '').replace(/"/g, '""')}"`
+                              ),
+                            ].join('\r\n');
+                          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `my-feedback-${new Date().toISOString().slice(0, 10)}.csv`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="text-[#0284C7] hover:underline text-scale-3xs font-mono cursor-pointer"
+                      >
+                        {isSpanish ? 'Exportar CSV' : 'Export CSV'}
+                      </button>
+                      <span className="text-[#CBD5E1]">|</span>
+                      <button
+                        onClick={onClearFeedbackHistory}
+                        className="text-[#94A3B8] hover:text-[#5B1324] text-scale-3xs font-mono cursor-pointer"
+                      >
+                        {isSpanish ? 'Limpiar Registro' : 'Clear Log'}
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -861,9 +930,16 @@ ${
 
           {/* Footer */}
           <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between">
-            <div className="text-scale-3xs font-mono text-[#64748B]">
+            <button
+              onClick={() => {
+                onClose();
+                onOpenAppHealth?.();
+              }}
+              className="text-scale-3xs font-mono text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer text-left"
+              title="Admin access gate"
+            >
               MINTI Socratic Engine v2.5 &bull; {isSpanish ? 'Garantías de Transparencia Activas' : 'Transparency Guardrails Active'}
-            </div>
+            </button>
             <button
               onClick={onClose}
               className="px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-[#FFFFFF] text-scale-xs font-semibold shadow-vintage-xs cursor-pointer"
@@ -872,6 +948,15 @@ ${
             </button>
           </div>
         </motion.div>
+
+        {/* Dedicated Precision & Recall Engineering Report Modal */}
+        <PrecisionRecallReportModal
+          isOpen={isPrecisionModalOpen}
+          onClose={() => setIsPrecisionModalOpen(false)}
+          contributionLogs={contributionLogs}
+          language={language}
+          userDisplayName={profile.displayName}
+        />
       </div>
     </AnimatePresence>
   );

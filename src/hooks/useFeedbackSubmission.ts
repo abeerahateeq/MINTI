@@ -65,7 +65,7 @@ export function useFeedbackSubmission(
         status: 'submitted',
         responseNotes:
           params.type === 'bug'
-            ? 'Dispatched to Developer Gmail (ebee6122007@gmail.com)'
+            ? 'Dispatched to Developer Support Inbox'
             : 'Logged in curriculum review queue',
       };
 
@@ -85,11 +85,11 @@ export function useFeedbackSubmission(
           isGuest: params.isGuest,
         });
 
-        // Step 2: Trigger backend notification endpoint for Gmail dispatch
+        // Step 2: Trigger backend notification endpoint
         setSubmissionProgress(75);
         setProgressStageText(
           params.type === 'bug'
-            ? 'Triggering bug dispatch alert to Gmail developer inbox...'
+            ? 'Triggering bug dispatch alert to developer inbox...'
             : 'Archiving feedback in thinking telemetry...'
         );
 
@@ -97,16 +97,25 @@ export function useFeedbackSubmission(
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            id: feedbackId,
             rating: params.rating,
             type: params.type,
             message: params.message.trim(),
             userEmail: params.userEmail || 'guest@thinkingcopilot.app',
             draftTitle: params.draftTitle || 'Untitled Draft',
-            targetAdminEmail: 'ebee6122007@gmail.com',
+            status: 'new',
+            createdAt: newFeedbackItem.createdAt,
           }),
-        }).catch((err) => {
-          console.warn('Backend feedback notification log:', err);
+        }).catch(() => {
+          // Handled silently
         });
+
+        // Also record in local scholar history for instant retrieval
+        try {
+          const stored = localStorage.getItem('tc_feedback_history');
+          const list = stored ? JSON.parse(stored) : [];
+          localStorage.setItem('tc_feedback_history', JSON.stringify([newFeedbackItem, ...list]));
+        } catch {}
 
         // Step 3: Complete & Confetti
         await new Promise((r) => setTimeout(r, 250));
@@ -132,7 +141,6 @@ export function useFeedbackSubmission(
 
         return newFeedbackItem;
       } catch (err: any) {
-        console.error('Feedback submission error:', err);
         setError(err.message || 'Failed to submit report. Please try again.');
         setIsSubmitting(false);
         return null;
