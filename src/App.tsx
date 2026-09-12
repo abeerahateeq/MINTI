@@ -13,6 +13,8 @@ import {
   LanguageMode,
   WorkMode,
   AIContributionLogItem,
+  ReasoningAssessmentRecord,
+  TaskMetadata,
 } from './types';
 import { Header } from './components/Header';
 import { WritingWorkspace } from './components/WritingWorkspace';
@@ -28,6 +30,10 @@ import { OceanicEasterEgg } from './components/OceanicEasterEgg';
 import { ProductTourModal } from './components/ProductTourModal';
 import { AppHealthModal } from './components/AppHealthModal';
 import { ProductHuntModal } from './components/ProductHuntModal';
+import { AssessmentModeModal } from './components/AssessmentModeModal';
+import { ReasoningAssessmentModal } from './components/ReasoningAssessmentModal';
+import { EducatorInsightsModal } from './components/EducatorInsightsModal';
+import { evaluateReasoningProcess } from './lib/reasoningAssessmentEngine';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingPage } from './components/LandingPage';
 import { syncUserToFirestore, recordFeedbackToFirestore } from './lib/firebase';
@@ -45,6 +51,7 @@ import {
   FileCheck,
   ArrowRight,
   X,
+  Target,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { translations } from './lib/translations';
@@ -227,6 +234,38 @@ export default function App() {
   const [showProductHuntBanner, setShowProductHuntBanner] = useState(() => {
     return localStorage.getItem('minti_ph_banner_dismissed') !== 'true';
   });
+
+  // Reasoning Formative Assessment states
+  const [isAssessmentModalOpen, setIsAssessmentModalOpen] = useState(false);
+  const [isAssessmentModeModalOpen, setIsAssessmentModeModalOpen] = useState(false);
+  const [isEducatorModalOpen, setIsEducatorModalOpen] = useState(false);
+  const [currentAssessmentRecord, setCurrentAssessmentRecord] = useState<ReasoningAssessmentRecord | null>(null);
+  const [assessmentRecords, setAssessmentRecords] = useState<ReasoningAssessmentRecord[]>(() => {
+    const saved = localStorage.getItem('minti_reasoning_assessments');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
+    }
+    return [];
+  });
+  const [isEvaluatingReasoning, setIsEvaluatingReasoning] = useState(false);
+  const [isAssessmentModeActive, setIsAssessmentModeActive] = useState(false);
+  const [assessmentTaskMetadata, setAssessmentTaskMetadata] = useState<TaskMetadata | null>(null);
+  const [previousDraftContent, setPreviousDraftContent] = useState<string>('');
+
+  // Fetch longitudinal reasoning assessment history
+  useEffect(() => {
+    fetch('/api/assessment/history')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.assessments && data.assessments.length > 0) {
+          setAssessmentRecords(data.assessments);
+          localStorage.setItem('minti_reasoning_assessments', JSON.stringify(data.assessments));
+        }
+      })
+      .catch((err) => console.log('Notice: local storage assessment history used:', err));
+  }, []);
   const [milestoneCelebration, setMilestoneCelebration] = useState<{
     isOpen: boolean;
     level: string;
@@ -571,7 +610,13 @@ export default function App() {
 
   // Feedback report handlers
   const handleFeedbackSubmitted = (item: FeedbackItem) => {
-    setFeedbackHistory((prev) => [item, ...prev]);
+    setFeedbackHistory((prev) => {
+      const updated = [item, ...prev];
+      try {
+        localStorage.setItem('tc_feedback_history', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
     awardXP(10, 'Shared Socratic Feedback');
     showToast('Feedback submitted & tracked in profile!', 10);
   };
@@ -1125,6 +1170,124 @@ export default function App() {
     showToast('Thinking history reset');
   };
 
+  // Assessment task startup handler
+  const handleStartAssessmentTask = ({
+    initialText,
+    taskMetadata,
+  }: {
+    initialText: string;
+    taskMetadata: TaskMetadata;
+  }) => {
+    const newDraftId = `draft-eval-${Date.now()}`;
+    const newDraft: Draft = {
+      id: newDraftId,
+      title: taskMetadata.title || (language === 'es' ? 'Tarea de Evaluación Socrática' : 'Socratic Assessment Task'),
+      content: initialText,
+      wordCount: initialText.trim().split(/\s+/).filter(Boolean).length,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setDrafts((prev) => [newDraft, ...prev]);
+    setCurrentDraftId(newDraftId);
+    setPreviousDraftContent('');
+    setIsAssessmentModeActive(true);
+    setAssessmentTaskMetadata(taskMetadata);
+    setIsAssessmentModeModalOpen(false);
+    setCurrentView('workspace');
+    showToast(language === 'es' ? 'Modo de Evaluación Socrática Activado' : 'Socratic Assessment Mode Activated', 15);
+  };
+
+  // Comprehensive Formative Reasoning Evaluation handler
+  const handleEvaluateReasoning = async () => {
+    if (!currentDraft.content.trim()) return;
+    setIsEvaluatingReasoning(true);
+
+    const latestStudentAnswer = activeCheckpoint?.history?.length
+      ? activeCheckpoint.history[activeCheckpoint.history.length - 1]?.answer || ''
+      : '';
+
+    try {
+      const response = await fetch('/api/assessment/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentText: currentDraft.content,
+          earlierDraft: previousDraftContent || '',
+          socraticPrompt: activeCheckpoint?.question || '',
+          studentResponse: latestStudentAnswer,
+          metadata: {
+            title: currentDraft.title,
+            learningLevel: assessmentTaskMetadata?.learningLevel || 'undergraduate',
+            skillPracticed: assessmentTaskMetadata?.targetSkill || 'Critical Thesis Defense',
+            difficulty: assessmentTaskMetadata?.difficulty || 'intermediate',
+            isAssessmentMode: isAssessmentModeActive,
+          },
+          language,
+        }),
+      });
+
+      let record: ReasoningAssessmentRecord;
+      if (response.ok) {
+        const json = await response.json();
+        record = json.record;
+      } else {
+        // Fallback to client-side assessment engine
+        record = evaluateReasoningProcess({
+          draftText: currentDraft.content,
+          earlierText: previousDraftContent || '',
+          socraticHistory: activeCheckpoint?.history || [],
+          issueType: activeCheckpoint?.issue_type || 'premise_clarity',
+          taskMetadata: assessmentTaskMetadata || undefined,
+          language,
+        });
+      }
+
+      setCurrentAssessmentRecord(record);
+      setAssessmentRecords((prev) => {
+        const next = [record, ...prev];
+        localStorage.setItem('minti_reasoning_assessments', JSON.stringify(next));
+        return next;
+      });
+      setIsAssessmentModalOpen(true);
+      awardXP(25, 'Completed Formative Reasoning Assessment');
+      setPreviousDraftContent(currentDraft.content);
+    } catch (err) {
+      console.error('Failed evaluating reasoning process:', err);
+      // Client-side fallback
+      const record = evaluateReasoningProcess({
+        draftText: currentDraft.content,
+        earlierText: previousDraftContent || '',
+        socraticHistory: activeCheckpoint?.history || [],
+        issueType: activeCheckpoint?.issue_type || 'premise_clarity',
+        taskMetadata: assessmentTaskMetadata || undefined,
+        language,
+      });
+      setCurrentAssessmentRecord(record);
+      setAssessmentRecords((prev) => [record, ...prev]);
+      setIsAssessmentModalOpen(true);
+    } finally {
+      setIsEvaluatingReasoning(false);
+    }
+  };
+
+  // Metacognitive feedback on evaluation
+  const handleAssessmentFeedback = async (
+    assessmentId: string,
+    agreement: 'agree' | 'partly' | 'disagree',
+    feedbackNote?: string
+  ) => {
+    try {
+      await fetch('/api/assessment/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assessmentId, agreement, feedbackNote }),
+      });
+      showToast(language === 'es' ? 'Reflexión metacognitiva guardada' : 'Metacognitive reflection saved', 10);
+    } catch (err) {
+      console.error('Feedback recording failed:', err);
+    }
+  };
+
   // If user is on the Landing Page view
   if (currentView === 'landing') {
     return (
@@ -1214,6 +1377,8 @@ export default function App() {
         onToggleMintiMode={() => setIsMintiModeActive((prev) => !prev)}
         onTriggerOceanicDive={() => setIsOceanicEasterEggOpen(true)}
         onOpenProductHunt={() => setIsProductHuntModalOpen(true)}
+        onOpenEducatorInsights={() => setIsEducatorModalOpen(true)}
+        onOpenAssessmentMode={() => setIsAssessmentModeModalOpen(true)}
       />
 
       {/* Main Bento Grid Container */}
@@ -1279,6 +1444,11 @@ export default function App() {
                 onOpenImport={() => setIsImportModalOpen(true)}
                 onCreateNewDraft={handleCreateDraft}
                 onOpenTour={() => setIsTourModalOpen(true)}
+                onOpenAssessmentMode={() => setIsAssessmentModeModalOpen(true)}
+                onEvaluateReasoning={handleEvaluateReasoning}
+                isEvaluatingReasoning={isEvaluatingReasoning}
+                isAssessmentMode={isAssessmentModeActive}
+                assessmentTaskMetadata={assessmentTaskMetadata}
                 isAnalyzing={isAnalyzing}
                 isImproving={isImproving}
                 hasUnanalyzedChanges={hasUnanalyzedChanges}
@@ -1356,13 +1526,26 @@ export default function App() {
               </div>
             </div>
 
-            <button
-              onClick={() => setIsProfileModalOpen(true)}
-              className="mt-4 flex items-center justify-between text-scale-xs font-serif-display font-semibold text-[#0F172A] hover:text-[#334155] pt-3 border-t border-[#E2E8F0] cursor-pointer"
-            >
-              <span>{language === 'es' ? 'Ver Auditoría de Pensamiento' : 'View Thinking Audit History'}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#64748B]" />
-            </button>
+            <div className="mt-4 pt-3 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
+              <button
+                onClick={() => setIsProfileModalOpen(true)}
+                className="flex items-center gap-1.5 text-scale-xs font-serif-display font-semibold text-[#0F172A] hover:text-[#334155] cursor-pointer"
+              >
+                <span>{language === 'es' ? 'Trayectoria & Matriz de Razonamiento' : 'Reasoning Trajectory & Matrix'}</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#64748B]" />
+              </button>
+              {assessmentRecords.length > 0 && (
+                <button
+                  onClick={() => {
+                    setCurrentAssessmentRecord(assessmentRecords[0]);
+                    setIsAssessmentModalOpen(true);
+                  }}
+                  className="px-2 py-0.5 rounded bg-[#F0F9FF] text-[#0284C7] border border-[#BAE6FD] text-scale-3xs font-mono font-semibold hover:bg-[#E0F2FE] cursor-pointer"
+                >
+                  {language === 'es' ? 'Último Informe' : 'Latest Report'}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Bento Card 4: Socratic Maxim & Four Principles */}
@@ -1520,6 +1703,7 @@ export default function App() {
         profile={profile}
         feedbackHistory={feedbackHistory}
         contributionLogs={contributionLogs}
+        assessments={assessmentRecords}
         onToggleThinkingProfile={handleToggleThinkingProfile}
         onResetHistory={handleResetHistory}
         onDeleteFeedbackItem={handleDeleteFeedbackItem}
@@ -1535,6 +1719,28 @@ export default function App() {
         isOpen={isAppHealthModalOpen}
         onClose={() => setIsAppHealthModalOpen(false)}
         profile={profile}
+        language={language}
+      />
+
+      {/* Socratic Formative Assessment Modals */}
+      <AssessmentModeModal
+        isOpen={isAssessmentModeModalOpen}
+        onClose={() => setIsAssessmentModeModalOpen(false)}
+        onStartAssessmentTask={handleStartAssessmentTask}
+        language={language}
+      />
+
+      <ReasoningAssessmentModal
+        isOpen={isAssessmentModalOpen}
+        onClose={() => setIsAssessmentModalOpen(false)}
+        assessment={currentAssessmentRecord}
+        onProvideFeedback={handleAssessmentFeedback}
+        language={language}
+      />
+
+      <EducatorInsightsModal
+        isOpen={isEducatorModalOpen}
+        onClose={() => setIsEducatorModalOpen(false)}
         language={language}
       />
 

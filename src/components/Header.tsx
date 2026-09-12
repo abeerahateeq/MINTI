@@ -55,6 +55,8 @@ interface HeaderProps {
   onToggleMintiMode?: () => void;
   onTriggerOceanicDive?: () => void;
   onOpenProductHunt?: () => void;
+  onOpenEducatorInsights?: () => void;
+  onOpenAssessmentMode?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -81,6 +83,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMintiMode,
   onTriggerOceanicDive,
   onOpenProductHunt,
+  onOpenEducatorInsights,
+  onOpenAssessmentMode,
 }) => {
   const [draftMenuOpen, setDraftMenuOpen] = useState(false);
   const t = translations[language];
@@ -460,6 +464,19 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="font-mono font-bold text-scale-3xs">P</span>
               <span className="hidden sm:inline">Product Hunt</span>
               <span className="text-scale-3xs">🚀</span>
+            </button>
+          )}
+
+          {/* Educator Insights Button */}
+          {onOpenEducatorInsights && (
+            <button
+              id="header-educator-insights-btn"
+              onClick={onOpenEducatorInsights}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#166534] border border-[#BBF7D0] text-scale-xs font-semibold transition-colors shadow-vintage-xs cursor-pointer font-serif-display"
+              title="Classroom Cohort Reasoning Analytics & Formative Instructional Tips"
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-[#16A34A]" />
+              <span className="hidden sm:inline">{language === 'es' ? 'Educador' : 'Educator Insights'}</span>
             </button>
           )}
 

@@ -1,6 +1,6 @@
 {
   "name": "minti_ai_copilot",
-  "description": "A professional Socratic research and writing AI copilot designed around researcher control, argument interrogation, language refinement, and explicit academic guardrails.",
+  "description": "An anti-ghostwriting Socratic formative-assessment and reasoning-growth platform that evaluates, scaffolds, and illuminates the learner's thinking process.",
   "requestFramePermissions": [
     "microphone"
   ],

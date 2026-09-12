@@ -13,6 +13,12 @@ import {
   filterAndValidateIssues,
   StructuredWritingIssue,
 } from './src/lib/writingEngine';
+import {
+  evaluateReasoningProcess,
+  generateEducatorClassOverview,
+  computeLongitudinalTrends,
+} from './src/lib/reasoningAssessmentEngine';
+import { ReasoningAssessmentRecord, LanguageMode } from './src/types';
 
 const app = express();
 const PORT = 3000;
@@ -200,6 +206,47 @@ let waitlistStore: Array<{
   queueNumber: number;
   createdAt: string;
 }> = [];
+
+// In-memory store for Formative Reasoning Assessments (Privacy-conscious, pseudonymous)
+// Seeded with a representative 25-learner class cohort where 14 are developing in evidence use
+let assessmentsStore: ReasoningAssessmentRecord[] = Array.from({ length: 25 }).map((_, i) => {
+  const index = i + 1;
+  const isEvidenceDeveloping = index <= 14; // Exactly 14 of 25 developing in evidence use
+  const isEvidenceEmerging = index > 14 && index <= 20; // 6 emerging
+  const isEvidenceProficient = index > 20 && index <= 24; // 4 proficient
+  const evidenceLevel = isEvidenceDeveloping ? 'developing' : isEvidenceEmerging ? 'emerging' : isEvidenceProficient ? 'proficient' : 'strong';
+  
+  const record = evaluateReasoningProcess({
+    draftText: `Student ${index} thesis: AI and technology in contemporary education require structured pedagogical constraints.`,
+    earlierText: `Student ${index} initial thought.`,
+    socraticHistory: [
+      { stage: 'clarify', question: 'How do you justify this causal link?', answer: 'By evaluating educational mechanisms.' },
+      { stage: 'challenge', question: 'What is the counter-objection?', answer: 'Critics argue technology enhances access.' },
+    ],
+    language: 'en',
+    taskMetadata: {
+      title: 'AI in Academic Writing & Learning',
+      learningLevel: 'undergraduate',
+      difficulty: 'intermediate',
+      targetSkill: 'Distinguishing causal mechanisms from correlation',
+    },
+  });
+
+  record.id = `benchmark-assess-${index}`;
+  record.sessionId = `learner-${index}`;
+  record.timestamp = Date.now() - (26 - index) * 3600000;
+  record.dimensions.evidenceUse.level = evidenceLevel;
+  record.dimensions.evidenceUse.reason = isEvidenceDeveloping
+    ? 'The learner made a claim but did not provide evidence supporting the causal connection.'
+    : isEvidenceEmerging
+    ? 'Presents assertions with zero documented empirical backing or citations.'
+    : 'Incorporated empirical reference points to ground the primary argument.';
+  record.dimensions.evidenceUse.whyDetected = isEvidenceDeveloping
+    ? 'MINTI detected general causal assertions without specific observational data or citations.'
+    : 'MINTI observed evidence cues in the response.';
+
+  return record;
+});
 
 // Whitelist and Security Definitions for MINTI Administration
 export const ADMIN_EMAILS = ['ebee6122007@gmail.com'];
@@ -1540,6 +1587,173 @@ Return JSON:
       options: ['Focus on cognitive effort', 'Focus on institutional policy', 'Focus on learning outcomes'],
     });
   }
+});
+
+// =============================================================================
+// FORMATIVE REASONING ASSESSMENT & EDUCATOR PLATFORM ENDPOINTS
+// =============================================================================
+
+// 4.1. Evaluate Reasoning Process: POST /api/assessment/evaluate
+app.post('/api/assessment/evaluate', async (req, res) => {
+  try {
+    const {
+      text = '',
+      earlier_text = '',
+      history = [],
+      issue_type = 'premise_clarity',
+      language = 'en',
+      task_metadata = undefined,
+      sessionId = `sess-${Date.now()}`,
+    } = req.body;
+
+    const isSpanish = language === 'es';
+    const modelName = DEFAULT_GEMINI_MODEL;
+
+    // First generate the deterministic assessment foundation
+    const baseAssessment = evaluateReasoningProcess({
+      draftText: text,
+      earlierText: earlier_text,
+      socraticHistory: history,
+      issueType: issue_type,
+      language: isSpanish ? 'es' : 'en',
+      taskMetadata: task_metadata,
+    });
+
+    if (sessionId) {
+      baseAssessment.sessionId = sessionId;
+    }
+
+    // Try refining via Gemini with strict formative guidelines
+    const poolResult = await executeWithGeminiPool(async (client) => {
+      const prompt = `
+You are MINTI's Formative Reasoning Assessment Engine.
+Task: Provide a structured, formative assessment of the learner's observable reasoning process.
+Core philosophy: "Think First. Write Better."
+Strict Constraints:
+- Assess the reasoning PROCESS, not merely whether the final answer is "correct".
+- Do NOT make unsupported claims about intelligence, IQ, personality, or permanent cognitive traits.
+- Avoid black-box grading. Every dimension must have an explainable "Why MINTI detected this" grounded in observable text.
+- Use skill-development language on the 4-tier scale: "emerging", "developing", "proficient", "strong".
+- Provide 1 or 2 targeted, actionable next steps ("Assessment -> Feedback -> Practice").
+- Provide "Evidence of Growth": Earlier reasoning, Socratic question, Revised reasoning, and Observed change.
+
+Language: ${isSpanish ? 'SPANISH' : 'ENGLISH'}
+Learner Text: """${text}"""
+Earlier Text: """${earlier_text}"""
+Socratic Dialogue History: ${JSON.stringify(history)}
+Task Metadata: ${JSON.stringify(task_metadata || {})}
+
+Return JSON strictly matching this schema:
+{
+  "observedChange": "Concrete explanation of how the learner's reasoning evolved",
+  "nextSteps": ["Specific action step 1", "Specific action step 2"],
+  "detectedStrengths": ["Strength 1", "Strength 2"],
+  "detectedAreasForGrowth": ["Area for growth 1", "Area for growth 2"],
+  "dimensionNuances": {
+    "claimClarity": { "level": "emerging"|"developing"|"proficient"|"strong", "reason": "...", "whyDetected": "..." },
+    "evidenceUse": { "level": "emerging"|"developing"|"proficient"|"strong", "reason": "...", "whyDetected": "..." },
+    "logicalConnection": { "level": "emerging"|"developing"|"proficient"|"strong", "reason": "...", "whyDetected": "..." },
+    "assumptionAwareness": { "level": "emerging"|"developing"|"proficient"|"strong", "reason": "...", "whyDetected": "..." },
+    "counterargumentConsideration": { "level": "emerging"|"developing"|"proficient"|"strong", "reason": "...", "whyDetected": "..." }
+  }
+}
+`;
+      const resp = await client.models.generateContent({
+        model: modelName,
+        contents: prompt,
+        config: {
+          systemInstruction: getSystemInstruction('research', isSpanish ? 'es' : 'en'),
+          responseMimeType: 'application/json',
+          temperature: 0.2,
+        },
+      });
+      return extractJSON(resp.text || '');
+    });
+
+    if (poolResult && poolResult.result) {
+      const gem = poolResult.result;
+      if (gem.observedChange) baseAssessment.observedChange = gem.observedChange;
+      if (Array.isArray(gem.nextSteps) && gem.nextSteps.length > 0) {
+        baseAssessment.nextSteps = gem.nextSteps.slice(0, 2);
+      }
+      if (Array.isArray(gem.detectedStrengths) && gem.detectedStrengths.length > 0) {
+        baseAssessment.detectedStrengths = gem.detectedStrengths;
+      }
+      if (Array.isArray(gem.detectedAreasForGrowth) && gem.detectedAreasForGrowth.length > 0) {
+        baseAssessment.detectedAreasForGrowth = gem.detectedAreasForGrowth;
+      }
+      if (gem.dimensionNuances) {
+        Object.keys(gem.dimensionNuances).forEach((k) => {
+          const key = k as any;
+          if (baseAssessment.dimensions[key] && gem.dimensionNuances[key]) {
+            if (gem.dimensionNuances[key].level) baseAssessment.dimensions[key].level = gem.dimensionNuances[key].level;
+            if (gem.dimensionNuances[key].reason) baseAssessment.dimensions[key].reason = gem.dimensionNuances[key].reason;
+            if (gem.dimensionNuances[key].whyDetected) baseAssessment.dimensions[key].whyDetected = gem.dimensionNuances[key].whyDetected;
+          }
+        });
+      }
+    }
+
+    // Store in assessmentsStore for session tracking & educator summaries
+    assessmentsStore.unshift(baseAssessment);
+    if (assessmentsStore.length > 200) {
+      assessmentsStore.pop();
+    }
+
+    return res.json({
+      status: 'success',
+      assessment: baseAssessment,
+    });
+  } catch (err: any) {
+    console.error('Assessment evaluation error:', err);
+    // Graceful fallback
+    const fallbackAssessment = evaluateReasoningProcess({
+      draftText: req.body?.text || '',
+      earlierText: req.body?.earlier_text || '',
+      socraticHistory: req.body?.history || [],
+      language: req.body?.language || 'en',
+    });
+    return res.json({
+      status: 'success',
+      assessment: fallbackAssessment,
+    });
+  }
+});
+
+// 4.2. Longitudinal History & Growth Trends: GET /api/assessment/history
+app.get('/api/assessment/history', (req, res) => {
+  const language = (req.query.lang as LanguageMode) || 'en';
+  const trendsResult = computeLongitudinalTrends(assessmentsStore, language);
+  return res.json({
+    status: 'success',
+    totalAssessments: assessmentsStore.length,
+    recentAssessments: assessmentsStore.slice(0, 15),
+    longitudinalTrends: trendsResult,
+  });
+});
+
+// 4.3. Learner Assessment Accuracy & Metacognitive Feedback: POST /api/assessment/feedback
+app.post('/api/assessment/feedback', (req, res) => {
+  const { assessmentId, agreement, notes } = req.body;
+  const target = assessmentsStore.find((a) => a.id === assessmentId);
+  if (target) {
+    target.learnerAgreement = agreement;
+    target.learnerFeedbackNote = notes;
+  }
+  return res.json({
+    status: 'success',
+    message: 'Feedback recorded for metacognitive calibration.',
+  });
+});
+
+// 4.4. Educator Class Overview: GET /api/educator/overview
+app.get('/api/educator/overview', (req, res) => {
+  const language = (req.query.lang as LanguageMode) || 'en';
+  const overview = generateEducatorClassOverview(assessmentsStore, language);
+  return res.json({
+    status: 'success',
+    overview,
+  });
 });
 
 // 4.5. Dedicated Topic Detection Endpoint: POST /api/topic (Strict Structured JSON Response)

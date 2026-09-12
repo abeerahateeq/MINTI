@@ -29,8 +29,9 @@ import {
   Volume2,
   Layers,
   Globe,
+  Target,
 } from 'lucide-react';
-import { Draft, LanguageMode, WorkMode } from '../types';
+import { Draft, LanguageMode, WorkMode, TaskMetadata } from '../types';
 import { MinimalistEmptyState } from './MinimalistEmptyState';
 import { translations } from '../lib/translations';
 
@@ -44,6 +45,11 @@ interface WritingWorkspaceProps {
   onOpenImport: () => void;
   onCreateNewDraft?: () => void;
   onOpenTour?: () => void;
+  onOpenAssessmentMode?: () => void;
+  onEvaluateReasoning?: () => void;
+  isEvaluatingReasoning?: boolean;
+  isAssessmentMode?: boolean;
+  assessmentTaskMetadata?: TaskMetadata | null;
   isAnalyzing: boolean;
   isImproving: boolean;
   lastAnalysisStatus?: string;
@@ -62,6 +68,11 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
   onOpenImport,
   onCreateNewDraft,
   onOpenTour,
+  onOpenAssessmentMode,
+  onEvaluateReasoning,
+  isEvaluatingReasoning = false,
+  isAssessmentMode = false,
+  assessmentTaskMetadata = null,
   isAnalyzing,
   isImproving,
   lastAnalysisStatus,
@@ -417,6 +428,23 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
             </button>
           )}
 
+          {/* Assessment Mode Trigger */}
+          {onOpenAssessmentMode && (
+            <button
+              id="workspace-assessment-mode-btn"
+              onClick={onOpenAssessmentMode}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-scale-xs font-semibold transition-colors shadow-vintage-xs cursor-pointer ${
+                isAssessmentMode
+                  ? 'bg-[#0F172A] text-[#FFFFFF] border-[#0F172A]'
+                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
+              }`}
+              title="Select a structured Socratic assessment topic with defined criteria"
+            >
+              <Target className="w-3.5 h-3.5 text-[#0284C7]" />
+              <span>{language === 'es' ? 'Modo Evaluación' : 'Assessment Mode'}</span>
+            </button>
+          )}
+
           {/* Serif / Sans Toggle */}
           <button
             id="toggle-font-btn"
@@ -673,6 +701,30 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
         )}
       </AnimatePresence>
 
+      {/* Assessment Mode Context Banner */}
+      {isAssessmentMode && assessmentTaskMetadata && (
+        <div className="px-5 py-2.5 bg-[#F0F9FF] border-b border-[#BAE6FD] flex items-center justify-between gap-3 text-scale-xs flex-wrap">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-full bg-[#0284C7] text-[#FFFFFF] text-scale-3xs font-mono font-bold uppercase">
+              {language === 'es' ? 'Tarea de Evaluación' : 'Assessment Task'}
+            </span>
+            <span className="font-serif-display font-semibold text-[#0F172A]">
+              {assessmentTaskMetadata.title}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 text-scale-3xs font-mono text-[#0369A1]">
+            {assessmentTaskMetadata.targetSkill && (
+              <span>
+                <strong>{language === 'es' ? 'Foco:' : 'Target:'}</strong> {assessmentTaskMetadata.targetSkill}
+              </span>
+            )}
+            <span className="capitalize px-1.5 py-0.5 rounded bg-[#E0F2FE] border border-[#BAE6FD]">
+              {assessmentTaskMetadata.difficulty || 'intermediate'}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Main Textarea Writing Area / Minimalist Empty State */}
       <div className="flex-1 relative flex flex-col p-5 overflow-y-auto">
         {!draft.content.trim() ? (
@@ -739,6 +791,24 @@ export const WritingWorkspace: React.FC<WritingWorkspaceProps> = ({
             <Brain className="w-3.5 h-3.5 text-[#CBD5E1]" />
             <span>{isAnalyzing ? t.analyzingLabel : t.interrogatePremise}</span>
           </button>
+
+          {/* Formative Reasoning Assessment Button */}
+          {onEvaluateReasoning && (
+            <button
+              id="assess-reasoning-btn"
+              onClick={onEvaluateReasoning}
+              disabled={isEvaluatingReasoning || !draft.content.trim()}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-[#FFFFFF] font-semibold text-scale-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-vintage-xs"
+              title="Assess 8 reasoning dimensions across revisions"
+            >
+              <Target className="w-3.5 h-3.5 text-[#FFFFFF]" />
+              <span>
+                {isEvaluatingReasoning
+                  ? (language === 'es' ? 'Evaluando...' : 'Assessing...')
+                  : (language === 'es' ? 'Evaluar Razonamiento' : 'Assess Reasoning')}
+              </span>
+            </button>
+          )}
 
           {/* Improve Language Button */}
           <button

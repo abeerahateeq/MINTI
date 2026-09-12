@@ -215,6 +215,7 @@ export interface UserProfile {
     timestamp: string;
   }>;
   rigorTrajectory?: RigorDataPoint[];
+  assessments?: ReasoningAssessmentRecord[];
 }
 
 export interface FrustrationSignals {
@@ -236,3 +237,113 @@ export interface FeedbackItem {
   status?: 'new' | 'submitted' | 'reviewed' | 'resolved';
   responseNotes?: string;
 }
+
+// =============================================================================
+// REASONING ASSESSMENT & FORMATIVE GROWTH PLATFORM TYPES
+// =============================================================================
+
+export type ReasoningDimensionLevel = 'emerging' | 'developing' | 'proficient' | 'strong';
+
+export type ReasoningDimensionKey =
+  | 'claimClarity'
+  | 'evidenceUse'
+  | 'logicalConnection'
+  | 'assumptionAwareness'
+  | 'counterargumentConsideration'
+  | 'problemDecomposition'
+  | 'reflectionMetacognition'
+  | 'revisionQuality';
+
+export interface ReasoningDimensionAssessment {
+  key: ReasoningDimensionKey;
+  label: string;
+  level: ReasoningDimensionLevel;
+  reason: string; // Observable evidence from the interaction
+  whyDetected: string; // Why MINTI detected this
+  suggestedNextStep?: string; // Targeted next step
+}
+
+export interface DialecticRigorBreakdown {
+  premiseCoherence: number; // 0 - 100
+  evidenceBacking: number; // 0 - 100
+  counterargumentHandling: number; // 0 - 100
+  logicalConsistency: number; // 0 - 100
+  revisionQuality: number; // 0 - 100
+}
+
+export interface ReasoningAssessmentRecord {
+  id: string;
+  sessionId: string;
+  timestamp: number;
+  date: string;
+  draftId?: string;
+  draftTitle?: string;
+  topic?: string;
+  learningLevel?: 'introductory' | 'undergraduate' | 'advanced';
+  skillPracticed?: string;
+  difficulty?: 'introductory' | 'intermediate' | 'advanced';
+  isAssessmentMode?: boolean;
+
+  // 8 Observable Reasoning Dimensions
+  dimensions: Record<ReasoningDimensionKey, ReasoningDimensionAssessment>;
+
+  // Formative feedback
+  detectedStrengths: string[];
+  detectedAreasForGrowth: string[];
+
+  // 1-2 Concrete Targeted Next Steps
+  nextSteps: string[];
+
+  // Evidence of Growth grounded in the learner's actual text
+  earlierReasoning: string;
+  socraticChallenge: string;
+  revisedReasoning: string;
+  observedChange: string;
+
+  // Dialectic Rigor Score for this current piece of reasoning (NOT permanent intelligence!)
+  rigorScore: number;
+  rigorBreakdown: DialecticRigorBreakdown;
+
+  // Metacognitive validation & AI assessment uncertainty
+  learnerAgreement?: 'agree' | 'partly' | 'disagree';
+  learnerFeedbackNote?: string;
+}
+
+export interface AssessmentTopicTemplate {
+  id: string;
+  title: string;
+  category: string;
+  prompt: string;
+  initialPremise: string;
+  targetSkill: string;
+  difficulty: 'introductory' | 'intermediate' | 'advanced';
+  learningLevel: 'introductory' | 'undergraduate' | 'advanced';
+}
+
+export interface ClassReasoningOverview {
+  totalLearners: number;
+  totalAssessments: number;
+  timestamp: string;
+  dimensionDistributions: Record<
+    ReasoningDimensionKey,
+    {
+      label: string;
+      counts: Record<ReasoningDimensionLevel, number>;
+      predominantLevel: ReasoningDimensionLevel;
+      summaryStatement: string; // e.g., "14 of 25 learners are currently developing in evidence use."
+    }
+  >;
+  suggestedInstructionalFocus: string; // e.g., "Ask learners to distinguish between a claim and the evidence supporting it."
+  instructionalTips: string[];
+}
+
+export interface TaskMetadata {
+  title?: string;
+  learningLevel?: 'introductory' | 'undergraduate' | 'advanced';
+  difficulty?: 'introductory' | 'intermediate' | 'advanced';
+  targetSkill?: string;
+}
+
+export type EducatorClassOverview = ClassReasoningOverview;
+
+

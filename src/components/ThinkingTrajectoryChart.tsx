@@ -11,11 +11,18 @@ import {
   Layers,
   ChevronRight,
   BarChart2,
+  Table,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowUpRight,
+  ArrowRight,
 } from 'lucide-react';
-import { RigorDataPoint, LanguageMode } from '../types';
+import { RigorDataPoint, LanguageMode, ReasoningAssessmentRecord } from '../types';
+import { computeLongitudinalTrends, levelToLabel } from '../lib/reasoningAssessmentEngine';
 
 interface ThinkingTrajectoryChartProps {
   data?: RigorDataPoint[];
+  assessments?: ReasoningAssessmentRecord[];
   language?: LanguageMode;
   userLevel?: string;
   totalXP?: number;
@@ -23,6 +30,7 @@ interface ThinkingTrajectoryChartProps {
 
 export const ThinkingTrajectoryChart: React.FC<ThinkingTrajectoryChartProps> = ({
   data,
+  assessments,
   language = 'en',
   userLevel = 'Scholarly Fellow',
   totalXP = 150,
@@ -34,8 +42,14 @@ export const ThinkingTrajectoryChart: React.FC<ThinkingTrajectoryChartProps> = (
   >('rigorScore');
   const [hoveredPoint, setHoveredPoint] = useState<RigorDataPoint | null>(null);
   const [timeFilter, setTimeFilter] = useState<'all' | 'recent'>('all');
+  const [activeView, setActiveView] = useState<'chart' | 'matrix'>('chart');
 
   const isSpanish = language === 'es';
+
+  // Compute longitudinal trends across sessions
+  const longitudinalTrends = useMemo(() => {
+    return computeLongitudinalTrends(assessments || [], language);
+  }, [assessments, language]);
 
   // Seed default academic trajectory history if data is sparse or empty
   const trajectoryData: RigorDataPoint[] = useMemo(() => {
@@ -521,97 +535,214 @@ export const ThinkingTrajectoryChart: React.FC<ThinkingTrajectoryChartProps> = (
         </div>
       </div>
 
-      {/* Metric Dimension Toggles */}
-      <div className="flex items-center gap-1.5 flex-wrap pt-1">
-        <span className="text-scale-3xs font-mono uppercase text-[#64748B] mr-1 font-semibold">
-          {isSpanish ? 'Dimensión:' : 'Metric Dimension:'}
-        </span>
-        <button
-          onClick={() => setSelectedMetric('rigorScore')}
-          className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
-            selectedMetric === 'rigorScore'
-              ? 'bg-[#0F172A] text-[#FFFFFF] shadow-vintage-xs font-semibold'
-              : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
-          }`}
-        >
-          {isSpanish ? '★ Rigor Socrático General' : '★ Socratic Rigor Score'}
-        </button>
-        <button
-          onClick={() => setSelectedMetric('dialecticDepth')}
-          className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
-            selectedMetric === 'dialecticDepth'
-              ? 'bg-[#0284C7] text-[#FFFFFF] shadow-vintage-xs font-semibold'
-              : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
-          }`}
-        >
-          {isSpanish ? 'Profundidad Dialéctica' : 'Dialectic Depth'}
-        </button>
-        <button
-          onClick={() => setSelectedMetric('claimClarity')}
-          className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
-            selectedMetric === 'claimClarity'
-              ? 'bg-[#16A34A] text-[#FFFFFF] shadow-vintage-xs font-semibold'
-              : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
-          }`}
-        >
-          {isSpanish ? 'Claridad de Premisa' : 'Claim Clarity'}
-        </button>
-        <button
-          onClick={() => setSelectedMetric('counterpointResilience')}
-          className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
-            selectedMetric === 'counterpointResilience'
-              ? 'bg-[#DC2626] text-[#FFFFFF] shadow-vintage-xs font-semibold'
-              : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
-          }`}
-        >
-          {isSpanish ? 'Resistencia a Objeciones' : 'Counterpoint Resilience'}
-        </button>
-        <button
-          onClick={() => setSelectedMetric('all')}
-          className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
-            selectedMetric === 'all'
-              ? 'bg-[#334155] text-[#FFFFFF] shadow-vintage-xs font-semibold'
-              : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
-          }`}
-        >
-          {isSpanish ? 'Comparativa Completa' : 'All Layers'}
-        </button>
+      {/* View Switcher: D3 Chart vs Reasoning Growth Matrix */}
+      <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[#E2E8F0] pb-2">
+        <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg text-scale-2xs font-medium">
+          <button
+            onClick={() => setActiveView('chart')}
+            className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+              activeView === 'chart'
+                ? 'bg-[#FFFFFF] text-[#0F172A] shadow-vintage-xs font-semibold'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            <BarChart2 className="w-3.5 h-3.5" />
+            <span>{isSpanish ? 'Gráfico Longitudinal (D3)' : 'Visual Trajectory (D3)'}</span>
+          </button>
+          <button
+            onClick={() => setActiveView('matrix')}
+            className={`px-3 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+              activeView === 'matrix'
+                ? 'bg-[#FFFFFF] text-[#0F172A] shadow-vintage-xs font-semibold'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            <Table className="w-3.5 h-3.5" />
+            <span>{isSpanish ? 'Matriz de Crecimiento de Razonamiento' : 'Reasoning Growth Matrix'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* SVG Canvas Area */}
-      <div className="relative w-full overflow-hidden bg-[#FAFAFA] rounded-lg border border-[#E2E8F0] p-1">
-        <svg ref={svgRef} className="w-full select-none" />
-
-        {/* Hover Tooltip Overlay Card */}
-        {hoveredPoint && (
-          <div className="absolute top-2 right-2 max-w-xs bg-[#0F172A] text-[#FFFFFF] p-2.5 rounded-lg shadow-vintage-md border border-[#334155] text-scale-3xs pointer-events-none transition-all z-20">
-            <div className="flex items-center justify-between gap-2 border-b border-[#334155] pb-1 mb-1.5">
-              <span className="font-serif-display font-bold text-scale-xs text-[#FFFFFF]">
-                {hoveredPoint.date}
-              </span>
-              <span className="font-mono font-semibold text-[#38BDF8] bg-[#020617] px-1.5 py-0.5 rounded">
-                Rigor: {hoveredPoint.rigorScore}/100
-              </span>
-            </div>
-            <p className="font-serif-body italic text-[#CBD5E1] line-clamp-1 mb-2">
-              &ldquo;{hoveredPoint.sessionTitle}&rdquo;
-            </p>
-            <div className="space-y-1 font-mono text-scale-3xs">
-              <div className="flex justify-between">
-                <span className="text-[#94A3B8]">{isSpanish ? 'Profundidad Dialéctica:' : 'Dialectic Depth:'}</span>
-                <span className="text-[#38BDF8] font-bold">{hoveredPoint.dialecticDepth}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#94A3B8]">{isSpanish ? 'Claridad de Premisas:' : 'Claim Clarity:'}</span>
-                <span className="text-[#4ADE80] font-bold">{hoveredPoint.claimClarity}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#94A3B8]">{isSpanish ? 'Resistencia Crítica:' : 'Counterpoint:'}</span>
-                <span className="text-[#F87171] font-bold">{hoveredPoint.counterpointResilience}%</span>
-              </div>
-            </div>
+      {activeView === 'chart' ? (
+        <>
+          {/* Metric Dimension Toggles */}
+          <div className="flex items-center gap-1.5 flex-wrap pt-1">
+            <span className="text-scale-3xs font-mono uppercase text-[#64748B] mr-1 font-semibold">
+              {isSpanish ? 'Dimensión:' : 'Metric Dimension:'}
+            </span>
+            <button
+              onClick={() => setSelectedMetric('rigorScore')}
+              className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
+                selectedMetric === 'rigorScore'
+                  ? 'bg-[#0F172A] text-[#FFFFFF] shadow-vintage-xs font-semibold'
+                  : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+              }`}
+            >
+              {isSpanish ? '★ Rigor Socrático General' : '★ Socratic Rigor Score'}
+            </button>
+            <button
+              onClick={() => setSelectedMetric('dialecticDepth')}
+              className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
+                selectedMetric === 'dialecticDepth'
+                  ? 'bg-[#0284C7] text-[#FFFFFF] shadow-vintage-xs font-semibold'
+                  : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+              }`}
+            >
+              {isSpanish ? 'Profundidad Dialéctica' : 'Dialectic Depth'}
+            </button>
+            <button
+              onClick={() => setSelectedMetric('claimClarity')}
+              className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
+                selectedMetric === 'claimClarity'
+                  ? 'bg-[#16A34A] text-[#FFFFFF] shadow-vintage-xs font-semibold'
+                  : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+              }`}
+            >
+              {isSpanish ? 'Claridad de Premisa' : 'Claim Clarity'}
+            </button>
+            <button
+              onClick={() => setSelectedMetric('counterpointResilience')}
+              className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
+                selectedMetric === 'counterpointResilience'
+                  ? 'bg-[#DC2626] text-[#FFFFFF] shadow-vintage-xs font-semibold'
+                  : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+              }`}
+            >
+              {isSpanish ? 'Resistencia a Objeciones' : 'Counterpoint Resilience'}
+            </button>
+            <button
+              onClick={() => setSelectedMetric('all')}
+              className={`px-2.5 py-1 rounded-md text-scale-3xs font-mono font-medium transition-colors cursor-pointer ${
+                selectedMetric === 'all'
+                  ? 'bg-[#334155] text-[#FFFFFF] shadow-vintage-xs font-semibold'
+                  : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+              }`}
+            >
+              {isSpanish ? 'Comparativa Completa' : 'All Layers'}
+            </button>
           </div>
-        )}
+
+          {/* SVG Canvas Area */}
+          <div className="relative w-full overflow-hidden bg-[#FAFAFA] rounded-lg border border-[#E2E8F0] p-1">
+            <svg ref={svgRef} className="w-full select-none" />
+
+            {/* Hover Tooltip Overlay Card */}
+            {hoveredPoint && (
+              <div className="absolute top-2 right-2 max-w-xs bg-[#0F172A] text-[#FFFFFF] p-2.5 rounded-lg shadow-vintage-md border border-[#334155] text-scale-3xs pointer-events-none transition-all z-20">
+                <div className="flex items-center justify-between gap-2 border-b border-[#334155] pb-1 mb-1.5">
+                  <span className="font-serif-display font-bold text-scale-xs text-[#FFFFFF]">
+                    {hoveredPoint.date}
+                  </span>
+                  <span className="font-mono font-semibold text-[#38BDF8] bg-[#020617] px-1.5 py-0.5 rounded">
+                    Rigor: {hoveredPoint.rigorScore}/100
+                  </span>
+                </div>
+                <p className="font-serif-body italic text-[#CBD5E1] line-clamp-1 mb-2">
+                  &ldquo;{hoveredPoint.sessionTitle}&rdquo;
+                </p>
+                <div className="space-y-1 font-mono text-scale-3xs">
+                  <div className="flex justify-between">
+                    <span className="text-[#94A3B8]">{isSpanish ? 'Profundidad Dialéctica:' : 'Dialectic Depth:'}</span>
+                    <span className="text-[#38BDF8] font-bold">{hoveredPoint.dialecticDepth}%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#94A3B8]">{isSpanish ? 'Claridad de Premisas:' : 'Claim Clarity:'}</span>
+                    <span className="text-[#4ADE80] font-bold">{hoveredPoint.claimClarity}%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#94A3B8]">{isSpanish ? 'Resistencia Crítica:' : 'Counterpoint:'}</span>
+                    <span className="text-[#F87171] font-bold">{hoveredPoint.counterpointResilience}%</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        /* REASONING GROWTH MATRIX VIEW */
+        <div className="space-y-4">
+          {!longitudinalTrends.hasSufficientData ? (
+            <div className="p-6 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-center space-y-3">
+              <div className="w-10 h-10 rounded-full bg-[#E2E8F0] text-[#0F172A] flex items-center justify-center mx-auto">
+                <Info className="w-5 h-5 text-[#64748B]" />
+              </div>
+              <h4 className="font-serif-display font-bold text-scale-sm text-[#0F172A]">
+                {isSpanish ? 'Datos Longitudinales Insuficientes' : 'Insufficient Longitudinal Data'}
+              </h4>
+              <p className="text-scale-xs text-[#475569] font-serif-body max-w-lg mx-auto leading-relaxed">
+                {longitudinalTrends.message}
+              </p>
+              <div className="pt-2">
+                <span className="text-scale-3xs font-mono text-[#64748B] uppercase">
+                  {isSpanish ? 'MINTI no fabrica progreso ficticio' : 'MINTI does not fabricate artificial progress'}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="border border-[#E2E8F0] rounded-xl overflow-hidden shadow-vintage-xs">
+              <table className="w-full text-left text-scale-xs font-serif-body">
+                <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] font-mono text-scale-3xs uppercase text-[#64748B]">
+                  <tr>
+                    <th className="py-2.5 px-4">{isSpanish ? 'Habilidad / Dimensión' : 'Skill / Dimension'}</th>
+                    <th className="py-2.5 px-3">{isSpanish ? 'Nivel Anterior' : 'Earlier Level'}</th>
+                    <th className="py-2.5 px-3">{isSpanish ? 'Nivel Actual' : 'Current Level'}</th>
+                    <th className="py-2.5 px-4 text-right">{isSpanish ? 'Tendencia' : 'Observed Trend'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {longitudinalTrends.trends.map((item) => (
+                    <tr key={item.key} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="py-3 px-4 font-serif-display font-semibold text-[#0F172A]">
+                        {item.label}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-scale-3xs text-[#64748B]">
+                        {levelToLabel(item.earlierLevel, language)}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-scale-3xs font-semibold text-[#0F172A]">
+                        {levelToLabel(item.currentLevel, language)}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {item.trend === 'improving' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-scale-3xs font-mono font-semibold bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]">
+                            <ArrowUpRight className="w-3 h-3" />
+                            {isSpanish ? 'En Progreso' : 'Improving'}
+                          </span>
+                        ) : item.trend === 'stable' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-scale-3xs font-mono font-semibold bg-[#F0F9FF] text-[#0369A1] border border-[#BAE6FD]">
+                            <ArrowRight className="w-3 h-3" />
+                            {isSpanish ? 'Estable' : 'Stable'}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-scale-3xs font-mono font-semibold bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]">
+                            <ArrowRight className="w-3 h-3 rotate-45" />
+                            {isSpanish ? 'En Refinamiento' : 'Refining'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Dialectic Rigor Connection & Non-Judgmental Disclaimer */}
+      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] space-y-2.5 shadow-vintage-xs">
+        <div className="flex items-center gap-2 text-[#0F172A] font-serif-display font-bold text-scale-xs">
+          <ShieldCheck className="w-4 h-4 text-[#0F172A]" />
+          <span>
+            {isSpanish
+              ? 'Conexión entre Rigor Dialéctico y Dimensiones de Razonamiento'
+              : 'Connecting Dialectic Rigor to Underlying Reasoning Dimensions'}
+          </span>
+        </div>
+        <p className="text-scale-xs text-[#475569] font-serif-body leading-relaxed">
+          {isSpanish
+            ? 'El Puntaje de Rigor Dialéctico de MINTI refleja cómo se articulan cinco dimensiones observables: Coherencia de Premisas, Fundamentación en Evidencia, Tratamiento de Contraargumentos, Consistencia Lógica y Calidad de la Revisión. Este índice evalúa exclusivamente la robustez del razonamiento en este manuscrito actual. NO mide inteligencia fija, capacidad personal ni rasgos cognitivos permanentes.'
+            : 'MINTI’s Dialectic Rigor Score reflects five observable dimensions: Premise Coherence, Evidence Backing, Counterargument Handling, Logical Consistency, and Revision Quality. This metric evaluates exclusively the robustness of the reasoning demonstrated in the current piece of writing. It is NOT a measure of personal intelligence, permanent cognitive capacity, or fixed ability.'}
+        </p>
       </div>
 
       {/* Trajectory Insights Footer */}

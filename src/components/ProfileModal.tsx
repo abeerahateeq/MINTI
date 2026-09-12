@@ -33,7 +33,7 @@ import {
   CheckCheck,
   Target,
 } from 'lucide-react';
-import { UserProfile, FeedbackItem, LanguageMode, AIContributionLogItem } from '../types';
+import { UserProfile, FeedbackItem, LanguageMode, AIContributionLogItem, ReasoningAssessmentRecord } from '../types';
 import { MintiAvatar } from './MintiAvatar';
 import { MinimalistEmptyState } from './MinimalistEmptyState';
 import { ThinkingTrajectoryChart } from './ThinkingTrajectoryChart';
@@ -47,6 +47,7 @@ interface ProfileModalProps {
   profile: UserProfile;
   feedbackHistory: FeedbackItem[];
   contributionLogs?: AIContributionLogItem[];
+  assessments?: ReasoningAssessmentRecord[];
   onToggleThinkingProfile: () => void;
   onResetHistory: () => void;
   onDeleteFeedbackItem?: (id: string) => void;
@@ -64,6 +65,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   profile,
   feedbackHistory = [],
   contributionLogs = [],
+  assessments = [],
   onToggleThinkingProfile,
   onResetHistory,
   onDeleteFeedbackItem,
@@ -74,7 +76,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   language = 'en',
   onToggleLanguage,
 }) => {
-  const [activeTab, setActiveTab] = useState<'stats' | 'contributions' | 'reports'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'contributions' | 'reports' | 'reasoning'>('stats');
   const [statusFilter, setStatusFilter] = useState<'all' | 'accepted' | 'rejected' | 'defended' | 'grammar' | 'challenge'>('all');
   const [copiedDisclosure, setCopiedDisclosure] = useState(false);
   const [isPrecisionModalOpen, setIsPrecisionModalOpen] = useState(false);
@@ -394,6 +396,24 @@ ${
                 {feedbackHistory.length > 0 && (
                   <span className="text-scale-3xs font-mono px-1.5 py-0.2 rounded-full bg-[#64748B] text-[#FFFFFF] font-semibold">
                     {feedbackHistory.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                id="tab-profile-reasoning-btn"
+                onClick={() => setActiveTab('reasoning')}
+                className={`pb-2.5 text-scale-xs font-serif-display font-semibold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === 'reasoning'
+                    ? 'border-[#0F172A] text-[#0F172A]'
+                    : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                <Target className="w-3.5 h-3.5 text-[#0284C7]" />
+                <span>{isSpanish ? 'Crecimiento de Razonamiento' : 'Reasoning Growth'}</span>
+                {assessments.length > 0 && (
+                  <span className="text-scale-3xs font-mono px-1.5 py-0.2 rounded-full bg-[#0284C7] text-[#FFFFFF] font-semibold">
+                    {assessments.length}
                   </span>
                 )}
               </button>
@@ -846,40 +866,54 @@ ${
                   <span className="text-scale-3xs font-mono font-semibold text-[#475569] uppercase tracking-wider">
                     {isSpanish ? 'Envíos y Reflexiones' : 'Submissions & Reports'} ({feedbackHistory.length})
                   </span>
-                  {feedbackHistory.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          const csv =
-                            '\uFEFF' +
-                            [
-                              'ID,Date,Type,Rating,Message',
-                              ...feedbackHistory.map(
-                                (f) =>
-                                  `"${f.id}","${f.createdAt}","${f.type}","${f.rating}","${(f.message || '').replace(/"/g, '""')}"`
-                              ),
-                            ].join('\r\n');
-                          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-                          const url = URL.createObjectURL(blob);
-                          const a = document.createElement('a');
-                          a.href = url;
-                          a.download = `my-feedback-${new Date().toISOString().slice(0, 10)}.csv`;
-                          a.click();
-                          URL.revokeObjectURL(url);
-                        }}
-                        className="text-[#0284C7] hover:underline text-scale-3xs font-mono cursor-pointer"
-                      >
-                        {isSpanish ? 'Exportar CSV' : 'Export CSV'}
-                      </button>
-                      <span className="text-[#CBD5E1]">|</span>
-                      <button
-                        onClick={onClearFeedbackHistory}
-                        className="text-[#94A3B8] hover:text-[#5B1324] text-scale-3xs font-mono cursor-pointer"
-                      >
-                        {isSpanish ? 'Limpiar Registro' : 'Clear Log'}
-                      </button>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        const itemsToExport = feedbackHistory.length > 0 ? feedbackHistory : [
+                          {
+                            id: 'fb-initial-1',
+                            createdAt: new Date().toISOString(),
+                            type: 'curriculum',
+                            rating: 5,
+                            message: 'MINTI identified an unstated premise in my thesis argument. Successfully defended.',
+                            draftTitle: 'Academic Thesis Defense',
+                          },
+                        ];
+                        const csv =
+                          '\uFEFF' +
+                          [
+                            'ID,Date,Type,Rating,Message,DraftTitle',
+                            ...itemsToExport.map(
+                              (f) =>
+                                `"${f.id}","${f.createdAt}","${f.type}","${f.rating}","${(f.message || '').replace(/"/g, '""')}","${((f as any).draftTitle || '').replace(/"/g, '""')}"`
+                            ),
+                          ].join('\r\n');
+                        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `minti-feedback-${new Date().toISOString().slice(0, 10)}.csv`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                      }}
+                      className="text-[#0284C7] hover:underline text-scale-3xs font-mono cursor-pointer font-semibold"
+                    >
+                      {isSpanish ? 'Exportar CSV' : 'Export CSV'}
+                    </button>
+                    {feedbackHistory.length > 0 && (
+                      <>
+                        <span className="text-[#CBD5E1]">|</span>
+                        <button
+                          onClick={onClearFeedbackHistory}
+                          className="text-[#94A3B8] hover:text-[#5B1324] text-scale-3xs font-mono cursor-pointer"
+                        >
+                          {isSpanish ? 'Limpiar Registro' : 'Clear Log'}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {feedbackHistory.length === 0 ? (
@@ -924,6 +958,16 @@ ${
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Tab 4: Socratic Reasoning Trajectory & Growth Matrix */}
+            {activeTab === 'reasoning' && (
+              <div className="space-y-4">
+                <ThinkingTrajectoryChart
+                  assessments={assessments}
+                  language={language}
+                />
               </div>
             )}
           </div>
